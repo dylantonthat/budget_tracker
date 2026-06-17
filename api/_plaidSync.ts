@@ -1,0 +1,204 @@
+import type { Transaction as PlaidTransaction } from 'plaid'
+import { PlaidApi, PlaidEnvironments, Configuration } from 'plaid'
+import { prisma } from './_db.js'
+import { resolveBudgetCategoryName } from './_plaidCategoryMap.js'
+
+const plaidConfig = new Configuration({
+  basePath: PlaidEnvironments[process.env.PLAID_ENV as keyof typeof PlaidEnvironments || 'sandbox'],
+  baseOptions: {
+    headers: {
+      'PLAID-CLIENT-ID': process.env.PLAID_CLIENT_ID,
+      'PLAID-SECRET': process.env.PLAID_SECRET,
+    },
+  },
+})
+
+export const plaidClient = new PlaidApi(plaidConfig)
+
+async function buildCategoryLookup(): Promise<Map<string, string>> {
+  const categories = await prisma.budgetCategory.findMany({ select: { id: true, name: true } })
+  return new Map(categories.map((c) => [c.name, c.id]))
+}
+
+async function buildRuleMap(): Promise<Map<string, string>> {
+  const rules = await prisma.categoryRule.findMany({
+    select: { merchantString: true, targetCategoryId: true },
+  })
+  return new Map(rules.map((r) => [r.merchantString, r.targetCategoryId]))
+}
+
+function plaidCategories(tx: PlaidTransaction) {
+  const pfc = tx.personal_finance_category
+  return {
+    primary: pfc?.primary ?? null,
+    detailed: pfc?.detailed ?? null,
+  }
+}
+
+async function upsertPlaidTransaction(
+  tx: PlaidTransaction,
+  institution: string,
+  categoryLookup: Map<string, string>,
+  ruleMap: Map<string, string>,
+) {
+  const { primary, detailed } = plaidCategories(tx)
+  const merchant = tx.merchant_name || tx.name
+  const date = new Date(tx.date)
+  const amount = tx.amount
+
+  // Check if this transaction already exists and has been manually overridden
+  const existing = await prisma.transaction.findUnique({
+    where: { plaidTxId: tx.transaction_id },
+    select: { isUserOverridden: true },
+  })
+
+  if (existing?.isUserOverridden) {
+    // Only update non-category fields — never stomp the user's manual assignment
+    await prisma.transaction.update({
+      where: { plaidTxId: tx.transaction_id },
+      data: {
+        merchant,
+        totalAmount: amount,
+        date,
+        pending: tx.pending,
+        plaidInstitution: institution,
+        plaidCategoryPrimary: primary,
+        plaidCategoryDetailed: detailed,
+      },
+    })
+    return
+  }
+
+  // Resolve category: user rule > default Plaid mapping
+  const categoryId =
+    ruleMap.get(merchant) ??
+    categoryLookup.get(resolveBudgetCategoryName(primary, detailed)) ??
+    categoryLookup.get('Buffer')
+
+  if (!categoryId) {
+    throw new Error(`Budget category not found for mapping: ${merchant}`)
+  }
+
+  await prisma.transaction.upsert({
+    where: { plaidTxId: tx.transaction_id },
+    update: {
+      merchant,
+      totalAmount: amount,
+      date,
+      pending: tx.pending,
+      plaidInstitution: institution,
+      plaidCategoryPrimary: primary,
+      plaidCategoryDetailed: detailed,
+      reviewed: true,
+      splits: {
+        deleteMany: {},
+        create: [{ categoryId, amount }],
+      },
+    },
+    create: {
+      plaidTxId: tx.transaction_id,
+      merchant,
+      totalAmount: amount,
+      date,
+      notes: '',
+      tags: [],
+      pending: tx.pending,
+      plaidInstitution: institution,
+      plaidCategoryPrimary: primary,
+      plaidCategoryDetailed: detailed,
+      reviewed: true,
+      splits: {
+        create: [{ categoryId, amount }],
+      },
+    },
+  })
+}
+
+export async function syncPlaidItemTransactions(itemId: string): Promise<{ imported: number }> {
+  const plaidItem = await prisma.plaidItem.findUnique({ where: { itemId } })
+  if (!plaidItem) throw new Error('Plaid item not found')
+  if (plaidItem.product !== 'transactions') {
+    return { imported: 0 }
+  }
+
+  const [categoryLookup, ruleMap] = await Promise.all([
+    buildCategoryLookup(),
+    buildRuleMap(),
+  ])
+  const institution = plaidItem.institution
+
+  let cursor: string | undefined = plaidItem.syncCursor ?? undefined
+  let added = 0
+  let hasMore = true
+  let finalCursor: string | undefined = cursor
+
+  while (hasMore) {
+    const response = await plaidClient.transactionsSync({
+      access_token: plaidItem.accessToken,
+      cursor,
+    })
+
+    const { added: newTxs, modified, removed, next_cursor, has_more } = response.data
+
+    for (const tx of newTxs) {
+      await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap)
+      added++
+    }
+
+    for (const tx of modified) {
+      await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap)
+    }
+
+    for (const tx of removed) {
+      await prisma.transaction.deleteMany({ where: { plaidTxId: tx.transaction_id } })
+    }
+
+    cursor = next_cursor
+    finalCursor = next_cursor
+    hasMore = has_more
+  }
+
+  await prisma.plaidItem.update({
+    where: { itemId },
+    data: {
+      lastSynced: new Date(),
+      syncCursor: finalCursor ?? null,
+    },
+  })
+
+  return { imported: added }
+}
+
+export async function syncAllTransactionItems(): Promise<{ synced: number; imported: number }> {
+  const items = await prisma.plaidItem.findMany({
+    where: { product: 'transactions' },
+  })
+
+  let imported = 0
+  for (const item of items) {
+    const result = await syncPlaidItemTransactions(item.itemId)
+    imported += result.imported
+  }
+
+  return { synced: items.length, imported }
+}
+
+const SYNC_THROTTLE_MS = 15 * 60 * 1000
+
+export async function shouldThrottleSync(): Promise<boolean> {
+  const items = await prisma.plaidItem.findMany({
+    where: { product: 'transactions' },
+    select: { lastSynced: true },
+  })
+
+  if (items.length === 0) return true
+
+  const latest = items.reduce<Date | null>((max, item) => {
+    if (!item.lastSynced) return max
+    const d = item.lastSynced
+    return !max || d > max ? d : max
+  }, null)
+
+  if (!latest) return false
+  return Date.now() - latest.getTime() < SYNC_THROTTLE_MS
+}

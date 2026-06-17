@@ -1,0 +1,89 @@
+import { useState, useEffect, useCallback } from 'react'
+import type { Transaction } from '@/types'
+import { cacheKeys, patchBootstrapCache, readCache, writeCache } from '@/lib/appCache'
+
+function transactionsKey(year?: number, month?: number, reviewed?: boolean) {
+  if (year && month) return cacheKeys.transactions(year, month, reviewed)
+  return cacheKeys.transactions(0, 0, reviewed)
+}
+
+export function useTransactions(year?: number, month?: number, reviewed?: boolean) {
+  const key = year && month ? transactionsKey(year, month, reviewed) : null
+  const [transactions, setTransactions] = useState<Transaction[]>(() =>
+    key ? (readCache<Transaction[]>(key) ?? []) : []
+  )
+  const [loading, setLoading] = useState(() => (key ? readCache<Transaction[]>(key) === null : true))
+
+  const fetch_ = useCallback(async () => {
+    const hadCache = key ? readCache<Transaction[]>(key) !== null : false
+    if (!hadCache) setLoading(true)
+
+    const params = new URLSearchParams()
+    if (year) params.set('year', String(year))
+    if (month) params.set('month', String(month))
+    if (reviewed !== undefined) params.set('reviewed', String(reviewed))
+
+    const res = await fetch(`/api/transactions?${params}`)
+    if (res.ok) {
+      const data = (await res.json()) as Transaction[]
+      setTransactions(data)
+      if (key) writeCache(key, data)
+    }
+    setLoading(false)
+  }, [key, year, month, reviewed])
+
+  useEffect(() => {
+    fetch_()
+  }, [fetch_])
+
+  const updateList = (updater: (prev: Transaction[]) => Transaction[]) => {
+    setTransactions((prev) => {
+      const next = updater(prev)
+      if (key) writeCache(key, next)
+      if (year && month) {
+        patchBootstrapCache(year, month, { transactions: next })
+      }
+      return next
+    })
+  }
+
+  const add = async (data: Omit<Transaction, 'id' | 'createdAt'>) => {
+    const res = await fetch('/api/transactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    if (res.ok) {
+      const created = (await res.json()) as Transaction
+      updateList((prev) => [created, ...prev])
+      return created
+    }
+  }
+
+  const update = async (id: string, data: Partial<Transaction>) => {
+    const res = await fetch(`/api/transactions/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    if (res.ok) {
+      const updated = (await res.json()) as Transaction
+      updateList((prev) => prev.map((t) => (t.id === id ? updated : t)))
+      return updated
+    }
+  }
+
+  const remove = async (id: string) => {
+    await fetch(`/api/transactions/${id}`, { method: 'DELETE' })
+    updateList((prev) => prev.filter((t) => t.id !== id))
+  }
+
+  const spentByCategory = (categoryId: string) =>
+    transactions
+      .filter((t) => t.reviewed !== false)
+      .flatMap((t) => t.splits)
+      .filter((s) => s.categoryId === categoryId)
+      .reduce((sum, s) => sum + s.amount, 0)
+
+  return { transactions, loading, add, update, remove, spentByCategory, refetch: fetch_ }
+}

@@ -1,0 +1,24 @@
+{
+  "accounts": [
+    { "name": "Emergency Fund", "sortOrder": 1, "role": "emergency_fund" },
+    { "name": "Fidelity Roth IRA", "sortOrder": 2, "plaidKey": "roth_ira" },
+    { "name": "Fidelity 401k", "sortOrder": 3, "plaidKey": "k401" },
+    { "name": "Robinhood", "sortOrder": 4, "plaidKey": "robinhood" },
+    { "name": "Wells Fargo", "hint": "Cash / checking", "sortOrder": 5, "plaidKey": "wells_fargo" },
+    { "name": "Chase", "hint": "Checking / credit card", "sortOrder": 6, "plaidKey": "chase" },
+    { "name": "Amex", "hint": "Credit card", "sortOrder": 7, "plaidKey": "amex" },
+    { "name": "Discover", "hint": "Credit card", "sortOrder": 8, "plaidKey": "discover" },
+    { "name": "RSU / Equity Value", "hint": "Vested shares market value", "sortOrder": 9, "role": "equity" }
+  ],
+  "balances": {
+    "Emergency Fund": 0,
+    "Fidelity Roth IRA": 14529.93,
+    "Fidelity 401k": 16606.33,
+    "Robinhood": 4186.71,
+    "Wells Fargo": 1915.80,
+    "Chase": 0,
+    "Amex": 0,
+    "Discover": 0,
+    "RSU / Equity Value": 0
+  }
+}

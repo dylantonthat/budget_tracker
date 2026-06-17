@@ -1,0 +1,14 @@
+{
+  "taxJurisdiction": "DC",
+  "filingStatus": "single",
+  "effectiveTaxRate": 0.32,
+  "baseSalary": 145000,
+  "k401Contribution": 23500,
+  "bonusDayOne": 20000,
+  "bonusAnniversary": 10000,
+  "rsuAnnualValue": 45000,
+  "rsuCliffMonths": 12,
+  "employmentStartDate": "2026-07-20",
+  "includeRSU": false,
+  "rsuGrowthRate": 0.05
+}

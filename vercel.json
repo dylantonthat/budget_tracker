@@ -1,0 +1,9 @@
+{
+  "framework": "vite",
+  "devCommand": "vite --port $PORT --strictPort",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/((?!api/|@|src/|.*\\..*$).*)", "destination": "/index.html" }
+  ]
+}

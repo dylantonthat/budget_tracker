@@ -1,0 +1,197 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import AppleButton from '@/components/ui/AppleButton'
+import { FadeInView } from '@/components/ui/motion'
+import { useTransactions } from '@/hooks/useTransactions'
+import { useCategories } from '@/hooks/useCategories'
+import { usePlaidSync } from '@/hooks/usePlaidSync'
+import SpendingSummary from '@/components/transactions/SpendingSummary'
+import BankTransactionSections from '@/components/transactions/BankTransactionSections'
+import ReviewQueue from '@/components/transactions/ReviewQueue'
+import type { TransactionSplit } from '@/types'
+
+function shiftMonth(year: number, month: number, delta: number) {
+  const d = new Date(year, month - 1 + delta, 1)
+  return { year: d.getFullYear(), month: d.getMonth() + 1 }
+}
+
+export default function Transactions() {
+  const now = new Date()
+  const [viewDate, setViewDate] = useState({
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+  })
+  const [reviewOpen, setReviewOpen] = useState(true)
+  const [selectedTag, setSelectedTag] = useState<string | null>(null)
+
+  const { year, month } = viewDate
+  const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
+  const { transactions: unreviewed, update: updateUnreviewed } = useTransactions(year, month, false)
+  const { categories } = useCategories()
+  const { statusLabel, refresh } = usePlaidSync(refetch)
+
+  const monthLabel = new Date(year, month - 1).toLocaleString('default', {
+    month: 'long',
+    year: 'numeric',
+  })
+
+  const isCurrentMonth =
+    year === now.getFullYear() && month === now.getMonth() + 1
+
+  const allTags = [...new Set(transactions.flatMap((t) => t.tags ?? []))].sort()
+  const filteredTransactions = selectedTag
+    ? transactions.filter((t) => t.tags?.includes(selectedTag))
+    : transactions
+
+  const handleApprove = async (id: string, splits: TransactionSplit[]) => {
+    await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
+    await refetch()
+  }
+
+  const handleDismiss = async (id: string) => {
+    await updateUnreviewed(id, { reviewed: true } as Parameters<typeof updateUnreviewed>[1])
+    await refetch()
+  }
+
+  return (
+    <div className="max-w-content mx-auto px-4 sm:px-6 py-8 md:py-section">
+      <FadeInView>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-6 md:mb-10">
+          <div>
+            <h1 className="font-display text-tagline sm:text-display-md text-ink font-semibold tracking-tight">
+              Transactions
+            </h1>
+            <div className="flex items-center gap-3 mt-1">
+              <p className="text-body-apple text-ink-48">
+                All your spending in one place
+              </p>
+              {statusLabel && (
+                <button
+                  onClick={refresh}
+                  className="text-fine-print text-ink-48 hover:text-ink transition-colors"
+                >
+                  {statusLabel}
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <AppleButton
+              variant="ghost"
+              size="sm"
+              aria-label="Previous month"
+              onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, -1))}
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </AppleButton>
+            <span className="text-caption-strong font-semibold text-ink min-w-[140px] text-center">
+              {monthLabel}
+            </span>
+            <AppleButton
+              variant="ghost"
+              size="sm"
+              disabled={isCurrentMonth}
+              aria-label="Next month"
+              onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, 1))}
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </AppleButton>
+          </div>
+        </div>
+      </FadeInView>
+
+      {/* Review queue — shown when Plaid imports need category confirmation */}
+      {unreviewed.length > 0 && (
+        <FadeInView>
+          <div className="mb-8">
+            <button
+              className="flex items-center gap-2 mb-3"
+              onClick={() => setReviewOpen((v) => !v)}
+            >
+              <span
+                className="text-ink-48 text-sm transition-transform duration-150"
+                style={{ display: 'inline-block', transform: reviewOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}
+              >
+                ›
+              </span>
+              <h2 className="text-tagline text-ink font-semibold">Review Queue</h2>
+              <span className="text-caption bg-status-red/10 text-status-red px-2 py-0.5 rounded-full font-semibold">
+                {unreviewed.length}
+              </span>
+            </button>
+
+            {reviewOpen && (
+              <ReviewQueue
+                pending={unreviewed}
+                categories={categories}
+                onApprove={handleApprove}
+                onDismiss={handleDismiss}
+              />
+            )}
+          </div>
+        </FadeInView>
+      )}
+
+      {/* Tag filter chips — only shown when transactions have tags */}
+      {allTags.length > 0 && (
+        <FadeInView>
+          <div className="flex items-center gap-2 flex-wrap mb-6">
+            <span className="text-fine-print font-semibold text-ink-48 uppercase tracking-wide mr-1">Tags</span>
+            {allTags.map((tag) => (
+              <button
+                key={tag}
+                onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+                className={`px-3 py-1 rounded-full text-caption font-semibold transition-colors ${
+                  selectedTag === tag
+                    ? 'bg-ink text-white'
+                    : 'bg-divider text-ink-48 hover:text-ink'
+                }`}
+              >
+                {tag}
+              </button>
+            ))}
+            {selectedTag && (
+              <button
+                onClick={() => setSelectedTag(null)}
+                className="text-caption text-apple-blue hover:underline ml-1"
+              >
+                Clear filter
+              </button>
+            )}
+          </div>
+        </FadeInView>
+      )}
+
+      <FadeInView>
+        <SpendingSummary
+          transactions={filteredTransactions}
+          categories={categories}
+          loading={loading}
+        />
+      </FadeInView>
+
+      <FadeInView>
+        <BankTransactionSections
+          transactions={filteredTransactions}
+          categories={categories}
+          loading={loading}
+          onDelete={remove}
+          onUpdate={update}
+        />
+      </FadeInView>
+
+      {!loading && transactions.length === 0 && (
+        <p className="text-fine-print text-ink-48 text-center mt-4">
+          Need to add a bank?{' '}
+          <Link to="/settings" className="text-apple-blue hover:underline">
+            Settings → Connected Banks
+          </Link>
+        </p>
+      )}
+    </div>
+  )
+}

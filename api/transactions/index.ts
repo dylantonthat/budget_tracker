@@ -1,0 +1,59 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { requireAuth } from '../_auth.js'
+import { prisma } from '../_db.js'
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (!requireAuth(req, res)) return
+
+  if (req.method === 'GET') {
+    const { year, month, reviewed } = req.query
+
+    const where: Record<string, unknown> = {}
+
+    if (year && month) {
+      const y = parseInt(year as string)
+      const m = parseInt(month as string)
+      where.date = {
+        gte: new Date(y, m - 1, 1),
+        lt: new Date(y, m, 1),
+      }
+    }
+
+    if (reviewed !== undefined) {
+      where.reviewed = reviewed === 'true'
+    }
+
+    const transactions = await prisma.transaction.findMany({
+      where,
+      include: {
+        splits: { include: { category: true } },
+      },
+      orderBy: { date: 'desc' },
+    })
+
+    return res.status(200).json(transactions)
+  }
+
+  if (req.method === 'POST') {
+    const { splits, ...txData } = req.body as {
+      splits: Array<{ categoryId: string; amount: number }>
+    } & Record<string, unknown>
+
+    const transaction = await prisma.transaction.create({
+      data: {
+        ...(txData as Parameters<typeof prisma.transaction.create>[0]['data']),
+        splits: {
+          create: splits.map((s) => ({
+            categoryId: s.categoryId,
+            amount: s.amount,
+          })),
+        },
+      },
+      include: { splits: { include: { category: true } } },
+    })
+
+    return res.status(201).json(transaction)
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' })
+}

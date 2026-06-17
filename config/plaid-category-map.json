@@ -1,0 +1,38 @@
+{
+  "defaultCategory": "Buffer",
+  "primary": {
+    "FOOD_AND_DRINK": "Dining",
+    "TRANSPORTATION": "Transport",
+    "RENT_AND_UTILITIES": "Utilities",
+    "GENERAL_MERCHANDISE": "Clothes",
+    "ENTERTAINMENT": "Entertainment",
+    "TRAVEL": "Travel",
+    "GROCERIES": "Groceries",
+    "PERSONAL_CARE": "Supplements",
+    "MEDICAL": "Supplements",
+    "HOME_IMPROVEMENT": "Utilities",
+    "LOAN_PAYMENTS": "Rent",
+    "BANK_FEES": "Buffer",
+    "TRANSFER_OUT": "Buffer",
+    "TRANSFER_IN": "Buffer",
+    "INCOME": "Buffer",
+    "GOVERNMENT_AND_NON_PROFIT": "Buffer"
+  },
+  "detailed": {
+    "FOOD_AND_DRINK_GROCERIES": "Groceries",
+    "FOOD_AND_DRINK_RESTAURANT": "Dining",
+    "FOOD_AND_DRINK_COFFEE": "Dining",
+    "FOOD_AND_DRINK_FAST_FOOD": "Dining",
+    "TRANSPORTATION_PUBLIC_TRANSIT": "Transport",
+    "TRANSPORTATION_TAXIS_AND_RIDE_SHARES": "Transport",
+    "TRANSPORTATION_GAS": "Transport",
+    "RENT_AND_UTILITIES_RENT": "Rent",
+    "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY": "Utilities",
+    "RENT_AND_UTILITIES_INTERNET_AND_CABLE": "Utilities",
+    "RENT_AND_UTILITIES_TELEPHONE": "Phone",
+    "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES": "Clothes",
+    "GENERAL_MERCHANDISE_ELECTRONICS": "Clothes",
+    "ENTERTAINMENT_MUSIC_AND_AUDIO": "Spotify",
+    "ENTERTAINMENT_TV_AND_MOVIES": "Entertainment"
+  }
+}

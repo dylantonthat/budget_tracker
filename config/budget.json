@@ -1,0 +1,155 @@
+{
+  "removeCategories": ["Roth IRA", "Health", "Subscriptions", "Brokerage"],
+  "categories": [
+    {
+      "name": "Rent",
+      "bucket": "needs",
+      "monthlyTarget": 2150,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#5856d6",
+      "sortOrder": 1,
+      "group": "Housing"
+    },
+    {
+      "name": "Groceries",
+      "bucket": "needs",
+      "monthlyTarget": 75,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#34c759",
+      "sortOrder": 2,
+      "group": "Housing"
+    },
+    {
+      "name": "Utilities",
+      "bucket": "needs",
+      "monthlyTarget": 150,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#ff9f0a",
+      "sortOrder": 3,
+      "group": "Housing"
+    },
+    {
+      "name": "Phone",
+      "bucket": "needs",
+      "monthlyTarget": 25,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#636366",
+      "sortOrder": 4
+    },
+    {
+      "name": "Transport",
+      "bucket": "needs",
+      "monthlyTarget": 125,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#ff6b35",
+      "sortOrder": 5
+    },
+    {
+      "name": "Supplements",
+      "bucket": "needs",
+      "monthlyTarget": 50,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#ff2d55",
+      "sortOrder": 6
+    },
+    {
+      "name": "Claude",
+      "bucket": "needs",
+      "monthlyTarget": 20,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#af52de",
+      "sortOrder": 71,
+      "group": "Subscriptions"
+    },
+    {
+      "name": "Spotify",
+      "bucket": "needs",
+      "monthlyTarget": 8,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#af52de",
+      "sortOrder": 72,
+      "group": "Subscriptions"
+    },
+    {
+      "name": "Amazon Prime",
+      "bucket": "needs",
+      "monthlyTarget": 8,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#af52de",
+      "sortOrder": 73,
+      "group": "Subscriptions"
+    },
+    {
+      "name": "Dining",
+      "bucket": "lifestyle",
+      "monthlyTarget": 275,
+      "isRollover": true,
+      "isBuffer": false,
+      "color": "#ff9f0a",
+      "sortOrder": 10
+    },
+    {
+      "name": "Clothes",
+      "bucket": "lifestyle",
+      "monthlyTarget": 100,
+      "isRollover": true,
+      "isBuffer": false,
+      "color": "#5856d6",
+      "sortOrder": 11
+    },
+    {
+      "name": "Travel",
+      "bucket": "lifestyle",
+      "monthlyTarget": 200,
+      "isRollover": true,
+      "isBuffer": false,
+      "color": "#0066cc",
+      "sortOrder": 12
+    },
+    {
+      "name": "Entertainment",
+      "bucket": "lifestyle",
+      "monthlyTarget": 50,
+      "isRollover": true,
+      "isBuffer": false,
+      "color": "#ff2d55",
+      "sortOrder": 13
+    },
+    {
+      "name": "Buffer",
+      "bucket": "lifestyle",
+      "monthlyTarget": 100,
+      "isRollover": true,
+      "isBuffer": true,
+      "color": "#34c759",
+      "sortOrder": 14
+    },
+    {
+      "name": "Emergency Fund",
+      "bucket": "financial",
+      "monthlyTarget": 500,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#ff9f0a",
+      "sortOrder": 20
+    },
+    {
+      "name": "Robinhood",
+      "bucket": "financial",
+      "monthlyTarget": 1500,
+      "isRollover": false,
+      "isBuffer": false,
+      "color": "#34c759",
+      "sortOrder": 21
+    }
+  ]
+}

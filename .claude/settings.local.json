@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(netstat -ano)",
+      "Bash(npx kill-port *)",
+      "Bash(npm run *)",
+      "Bash(NODE_TLS_REJECT_UNAUTHORIZED=0 npm run db:seed)",
+      "Bash(taskkill -F -IM node.exe -T)",
+      "Bash(npx prisma *)"
+    ]
+  }
+}

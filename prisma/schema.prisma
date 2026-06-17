@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model AppSettings {
+  id                 String   @id @default("default")
+  onboardingComplete Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+}
+
+model IncomeConfig {
+  id                  String    @id @default(cuid())
+  year                Int       @unique
+  taxJurisdiction     String    @default("DC")
+  filingStatus        String    @default("single")
+  baseSalary          Float     @default(0)
+  k401Contribution    Float     @default(0)
+  effectiveTaxRate    Float     @default(0.32)
+  bonusDayOne         Float     @default(0)
+  bonusAnniversary    Float     @default(0)
+  includeRSU          Boolean   @default(false)
+  rsuAnnualValue      Float     @default(0)
+  rsuCliffMonths      Int       @default(12)
+  employmentStartDate DateTime?
+  birthDate           DateTime?
+  rsuGrowthRate       Float     @default(0.05)
+  salaryGrowthRate    Float     @default(0.03)
+  updatedAt           DateTime  @updatedAt
+}
+
+model BudgetCategory {
+  id            String             @id @default(cuid())
+  name          String             @unique
+  bucket        String
+  monthlyTarget Float
+  isRollover    Boolean            @default(false)
+  isBuffer      Boolean            @default(false)
+  color         String             @default("#0066cc")
+  sortOrder     Int                @default(0)
+  group         String?
+  splits        TransactionSplit[]
+  rollovers     MonthlyRollover[]
+  rules         CategoryRule[]
+}
+
+model MonthlyRollover {
+  id             String         @id @default(cuid())
+  categoryId     String
+  category       BudgetCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  year           Int
+  month          Int
+  rolloverAmount Float
+
+  @@unique([categoryId, year, month])
+}
+
+model Transaction {
+  id                     String             @id @default(cuid())
+  date                   DateTime
+  merchant               String
+  totalAmount            Float
+  notes                  String?
+  tags                   String[]
+  splits                 TransactionSplit[]
+  plaidTxId              String?            @unique
+  plaidInstitution       String?
+  plaidCategoryPrimary   String?
+  plaidCategoryDetailed  String?
+  pending                Boolean            @default(false)
+  reviewed               Boolean            @default(true)
+  isUserOverridden       Boolean            @default(false)
+  createdAt              DateTime           @default(now())
+}
+
+model TransactionSplit {
+  id            String         @id @default(cuid())
+  transactionId String
+  transaction   Transaction    @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  categoryId    String
+  category      BudgetCategory @relation(fields: [categoryId], references: [id])
+  amount        Float
+}
+
+model SavingsAccount {
+  id        String                  @id @default(cuid())
+  name      String                  @unique
+  hint      String?
+  sortOrder Int                     @default(0)
+  role      String?
+  plaidKey  String?
+  balances  SavingsAccountBalance[]
+}
+
+model SavingsSnapshot {
+  id           String                  @id @default(cuid())
+  year         Int
+  month        Int
+  efCapReached Boolean                 @default(false)
+  updatedAt    DateTime                @updatedAt
+  balances     SavingsAccountBalance[]
+
+  @@unique([year, month])
+}
+
+model SavingsAccountBalance {
+  id         String          @id @default(cuid())
+  snapshotId String
+  snapshot   SavingsSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  accountId  String
+  account    SavingsAccount  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  balance    Float           @default(0)
+
+  @@unique([snapshotId, accountId])
+}
+
+model CategoryRule {
+  id               String         @id @default(cuid())
+  merchantString   String         @unique
+  targetCategoryId String
+  category         BudgetCategory @relation(fields: [targetCategoryId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model PlaidItem {
+  id          String               @id @default(cuid())
+  itemId      String               @unique
+  accessToken String
+  institution String
+  product     String
+  syncCursor  String?
+  lastSynced  DateTime?
+  createdAt   DateTime             @default(now())
+  holdings    InvestmentHolding[]
+}
+
+model InvestmentHolding {
+  id           String    @id @default(cuid())
+  plaidItemId  String
+  plaidItem    PlaidItem @relation(fields: [plaidItemId], references: [id], onDelete: Cascade)
+  ticker       String?
+  name         String
+  quantity     Float
+  costBasis    Float?
+  currentValue Float
+  currentPrice Float?
+  syncedAt     DateTime  @default(now())
+
+  @@unique([plaidItemId, ticker])
+}
+
+model AiInsightsCache {
+  id          String   @id @default(cuid())
+  cacheKey    String   @unique
+  payload     Json
+  generatedAt DateTime @default(now())
+  expiresAt   DateTime
+}
