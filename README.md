@@ -38,6 +38,8 @@ Fill in `.env.local`:
 | `PLAID_CLIENT_ID` | Plaid sandbox client ID |
 | `PLAID_SECRET` | Plaid sandbox secret |
 | `PLAID_ENV` | `sandbox` for local dev |
+| `UPSTASH_REDIS_REST_URL` | Upstash Redis URL for login rate limiting (optional) |
+| `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis token for login rate limiting (optional) |
 
 **Generate a password hash:**
 
@@ -60,8 +62,6 @@ For Vercel production, use Neon's **pooled** connection string (hostname contain
 
 ### 4. Plaid sandbox
 
-See **[PLAID_SETUP.md](PLAID_SETUP.md)** for full steps. Summary:
-
 1. Create app at [dashboard.plaid.com](https://dashboard.plaid.com) → copy **Sandbox** `client_id` and `secret`
 2. Enable **Transactions** and **Investments** products
 3. Add to `.env.local` and `.env`, then verify:
@@ -82,7 +82,7 @@ The app code does **not** use Vercel login — only the **dev server** does. You
 ```bash
 npm run vercel:login    # shows a code + vercel.com/device URL (new flow)
 npm run vercel:link
-npm run dev
+npm run dev:stack
 ```
 
 **Option B — Token (no terminal login):**
@@ -91,14 +91,14 @@ Create a token at [vercel.com/account/tokens](https://vercel.com/account/tokens)
 ```
 VERCEL_TOKEN="your-token-here"
 ```
-Then `npm run dev` works without `vercel login`.
+Then `npm run dev:stack` works without `vercel login`.
 
 **Check your setup:**
 ```bash
 npm run vercel:auth-check
 ```
 
-`npm run dev` runs `npx vercel dev` — Vite for the React UI **and** `/api` serverless routes at `http://localhost:3000`.
+`npm run dev:stack` runs `npx vercel dev` — Vite for the React UI **and** `/api` serverless routes at `http://localhost:3000`. (`npm run dev` runs Vite only — no API routes.)
 
 ### 6. Verify
 
@@ -170,12 +170,10 @@ After seeding, hard-refresh the Dashboard to clear stale cached totals if values
 
 ## Deploy to Vercel
 
-See **[todo_env.md](todo_env.md)** for the full environment variable checklist.
-
 1. Push to GitHub and import in Vercel (or `npx vercel`)
-2. Add all env vars from `todo_env.md` in the Vercel dashboard
+2. Add all env vars from the table above in the Vercel dashboard
 3. Use Neon **pooled** `DATABASE_URL` for production
-4. Build command: `npm run vercel-build` (prisma generate → migrate deploy → vite build)
+4. Build command is `npm run build` (set in `vercel.json`). To run Prisma migrations on deploy, change `buildCommand` in `vercel.json` to `npm run vercel-build` (prisma generate → migrate deploy → vite build)
 
 ## Troubleshooting
 
@@ -198,12 +196,7 @@ npx prisma generate
 
 **Proper fix:** Disable HTTPS/SSL inspection in your antivirus, update Windows root certificates, or add your organization's root CA via `NODE_EXTRA_CA_CERTS`.
 
-**Vercel CLI `unable to verify the first certificate`:** Same SSL issue as npm. The `npm run vercel:login` and `npm run dev` scripts already set `NODE_TLS_REJECT_UNAUTHORIZED=0` for local dev. Or use a `VERCEL_TOKEN` from [vercel.com/account/tokens](https://vercel.com/account/tokens) (created in your browser) to skip CLI login entirely.
-
-**Diagnose:**
-```bash
-node scripts/diagnose-npm.mjs
-```
+**Vercel CLI `unable to verify the first certificate`:** Same SSL issue as npm. The `npm run vercel:login` and `npm run dev:stack` scripts already set `NODE_TLS_REJECT_UNAUTHORIZED=0` for local dev. Or use a `VERCEL_TOKEN` from [vercel.com/account/tokens](https://vercel.com/account/tokens) (created in your browser) to skip CLI login entirely.
 
 ## Architecture
 
