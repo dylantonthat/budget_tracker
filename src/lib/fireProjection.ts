@@ -114,17 +114,19 @@ export function calcFire(inputs: FireInputs): FireResult {
     const annualExpenseAtI = expenseAtI * 12
     const fireNumberAtI = withdrawalRate > 0 ? annualExpenseAtI / withdrawalRate : 0
 
-    // Contribution at month i grows with salary (compounding monthly factor)
-    const scaledContrib = monthlyContribution * Math.pow(monthlyGrowthFactor, i)
+    const rn = Math.pow(1 + monthlyRate, i)
+    const gn = Math.pow(monthlyGrowthFactor, i)
+    const contribFV =
+      monthlyRate > 0
+        ? Math.abs(monthlyRate - (monthlyGrowthFactor - 1)) < 1e-10
+          ? monthlyContribution * i * Math.pow(1 + monthlyRate, i - 1)
+          : monthlyContribution * (rn - gn) / (monthlyRate - (monthlyGrowthFactor - 1))
+        : monthlyContribution * i
 
     const netWorth =
-      monthlyRate > 0
-        ? currentNetWorth * Math.pow(1 + monthlyRate, i) +
-          scaledContrib * ((Math.pow(1 + monthlyRate, i) - 1) / monthlyRate) +
-          currentRSU * Math.pow(1 + rsuGrowthRate, i / 12)
-        : currentNetWorth + scaledContrib * i + currentRSU
-
-    netWorthAccum = netWorth
+      currentNetWorth * (monthlyRate > 0 ? rn : 1) +
+      contribFV +
+      currentRSU * Math.pow(1 + rsuGrowthRate, i / 12)
 
     const labelDate = new Date(now.getFullYear(), now.getMonth() + i, 1)
     const label = labelDate.toLocaleString('default', { month: 'short', year: '2-digit' })
@@ -136,8 +138,6 @@ export function calcFire(inputs: FireInputs): FireResult {
       fireDate = labelDate
     }
   }
-
-  void netWorthAccum
 
   const ageAtFire =
     currentAge !== undefined && monthsToFire !== null
