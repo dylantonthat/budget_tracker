@@ -30,10 +30,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json(items)
   }
 
-  // DELETE /api/plaid/manage?itemId=X — remove item
+  // DELETE /api/plaid/manage?itemId=X — remove item and its transactions
   if (req.method === 'DELETE') {
     const { itemId } = req.query as { itemId: string }
-    await prisma.plaidItem.delete({ where: { itemId } })
+    const item = await prisma.plaidItem.findUnique({ where: { itemId }, select: { institution: true } })
+    if (item) {
+      await prisma.$transaction([
+        prisma.transaction.deleteMany({ where: { plaidInstitution: item.institution } }),
+        prisma.plaidItem.delete({ where: { itemId } }),
+      ])
+    }
     return res.status(204).end()
   }
 
