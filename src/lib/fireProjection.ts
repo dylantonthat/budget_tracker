@@ -107,8 +107,6 @@ export function calcFire(inputs: FireInputs): FireResult {
   let monthsToFire: number | null = null
   let fireDate: Date | null = null
 
-  // Accumulate net worth month by month to apply salary growth on contribution
-  let netWorthAccum = currentNetWorth
   for (let i = 0; i <= MAX_MONTHS; i++) {
     const expenseAtI = projectedExpense(baseExpense, slope, i)
     const annualExpenseAtI = expenseAtI * 12
