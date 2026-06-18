@@ -25,7 +25,6 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
-    "@esbuild/win32-x64": "^0.28.1",
     "@fontsource-variable/inter": "^5.2.8",
     "@prisma/client": "^5.22.0",
     "@upstash/ratelimit": "^2.0.8",
