@@ -26,7 +26,7 @@ export default function ConnectedBanksPanel() {
   const [refreshing, setRefreshing] = useState(false)
 
   const loadItems = useCallback(async () => {
-    const res = await fetch('/api/plaid/items')
+    const res = await fetch('/api/plaid/manage')
     if (res.ok) setItems(await res.json())
     setLoading(false)
   }, [])
@@ -47,17 +47,17 @@ export default function ConnectedBanksPanel() {
     allItems.find((i) => matchesBank(i.institution, keywords))
 
   const disconnect = async (itemId: string) => {
-    await fetch(`/api/plaid/items?itemId=${encodeURIComponent(itemId)}`, { method: 'DELETE' })
+    await fetch(`/api/plaid/manage?itemId=${encodeURIComponent(itemId)}`, { method: 'DELETE' })
     await loadItems()
   }
 
   const syncBalances = useCallback(async () => {
-    await fetch('/api/plaid/sync-balances', { method: 'POST' })
+    await fetch('/api/plaid/sync?type=balances', { method: 'POST' })
   }, [])
 
   const refreshNow = async () => {
     setRefreshing(true)
-    await fetch('/api/plaid/sync-all?force=true', { method: 'POST' })
+    await fetch('/api/plaid/sync?type=all&force=true', { method: 'POST' })
     await syncBalances()
     await loadItems()
     setRefreshing(false)
@@ -232,7 +232,7 @@ function PlaidLinkButton({
   const openLink = async () => {
     onStart?.()
     setFetching(true)
-    const res = await fetch('/api/plaid/create-link-token', {
+    const res = await fetch('/api/plaid/manage?action=link-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ product, bank }),
@@ -247,7 +247,7 @@ function PlaidLinkButton({
       <PlaidLinkOpener
         token={linkToken}
         onSuccess={async (pub, meta) => {
-          await fetch('/api/plaid/exchange-token', {
+          await fetch('/api/plaid/manage?action=exchange', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

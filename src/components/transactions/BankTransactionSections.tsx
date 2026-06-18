@@ -28,7 +28,7 @@ export default function BankTransactionSections({
   const [selected, setSelected] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('/api/plaid/items')
+    fetch('/api/plaid/manage')
       .then((r) => (r.ok ? r.json() : []))
       .then((data: PlaidItem[]) => {
         setItems(data.filter((i) => i.product === 'transactions'))

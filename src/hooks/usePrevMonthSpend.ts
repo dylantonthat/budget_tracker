@@ -4,7 +4,7 @@ export function usePrevMonthSpend(year: number, month: number): Map<string, numb
   const [spendMap, setSpendMap] = useState<Map<string, number>>(new Map())
 
   useEffect(() => {
-    fetch(`/api/transactions/monthly-totals?year=${year}&month=${month}`)
+    fetch(`/api/transactions/aggregate?type=monthly&year=${year}&month=${month}`)
       .then((r) => r.ok ? r.json() : [])
       .then((data: { categoryId: string; total: number }[]) => {
         setSpendMap(new Map(data.map((d) => [d.categoryId, d.total])))

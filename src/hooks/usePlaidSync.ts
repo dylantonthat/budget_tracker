@@ -28,7 +28,7 @@ export function usePlaidSync(onComplete?: () => void) {
   const sync = useCallback(async (force = false) => {
     setStatus('syncing')
     try {
-      const url = force ? '/api/plaid/sync-all?force=true' : '/api/plaid/sync-all'
+      const url = force ? '/api/plaid/sync?type=all&force=true' : '/api/plaid/sync?type=all'
       const res = await fetch(url, { method: 'POST' })
       if (!res.ok) {
         setStatus('error')

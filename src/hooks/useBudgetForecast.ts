@@ -23,7 +23,7 @@ export function useBudgetForecast(categories: BudgetCategory[]) {
 
     Promise.all(
       months.map(({ year, month }) =>
-        fetch(`/api/transactions/monthly-totals?year=${year}&month=${month}`)
+        fetch(`/api/transactions/aggregate?type=monthly&year=${year}&month=${month}`)
           .then((r) => r.json())
           .then((data: Array<{ categoryId: string; total: number }>) => ({ year, month, data }))
           .catch(() => ({ year, month, data: [] as Array<{ categoryId: string; total: number }> }))

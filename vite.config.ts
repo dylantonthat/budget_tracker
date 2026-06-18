@@ -3,88 +3,148 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import type { Plugin, ViteDevServer } from 'vite'
 import type { IncomingMessage, ServerResponse } from 'http'
-import cookieParser from 'cookie-parser'
-import express from 'express'
 import { readFileSync } from 'fs'
 
-// Load .env into process.env so API handlers can access them
-try {
-  const envFile = readFileSync(path.resolve(process.cwd(), '.env'), 'utf-8')
-  for (const line of envFile.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-    const eqIdx = trimmed.indexOf('=')
-    if (eqIdx === -1) continue
-    const key = trimmed.slice(0, eqIdx).trim()
-    const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '')
-    if (key && !(key in process.env)) process.env[key] = val
+function loadEnvFile(filePath: string) {
+  try {
+    const envFile = readFileSync(filePath, 'utf-8')
+    for (const line of envFile.split('\n')) {
+      const trimmed = line.trim()
+      if (!trimmed || trimmed.startsWith('#')) continue
+      const eqIdx = trimmed.indexOf('=')
+      if (eqIdx === -1) continue
+      const key = trimmed.slice(0, eqIdx).trim()
+      const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '')
+      if (key && !(key in process.env)) process.env[key] = val
+    }
+  } catch { /* file not found */ }
+}
+loadEnvFile(path.resolve(process.cwd(), '.env'))
+loadEnvFile(path.resolve(process.cwd(), '.env.local'))
+
+type RouteEntry = {
+  file: string
+  staticParams?: Record<string, string>
+  paramKeys: string[]
+  pattern: RegExp
+}
+
+function buildRoutes(root: string): RouteEntry[] {
+  function r(urlPattern: string, relFile: string, staticParams?: Record<string, string>): RouteEntry {
+    const paramKeys: string[] = []
+    const regexStr = urlPattern.replace(/:([^/]+)/g, (_, k) => { paramKeys.push(k); return '([^/]+)' })
+    return {
+      file: path.join(root, relFile),
+      staticParams,
+      paramKeys,
+      pattern: new RegExp(`^${regexStr}$`),
+    }
   }
-} catch { /* no .env file */ }
+  return [
+    r('/api/auth/login',             'api/auth/[action].ts', { action: 'login' }),
+    r('/api/auth/logout',            'api/auth/[action].ts', { action: 'logout' }),
+    r('/api/auth/me',                'api/auth/[action].ts', { action: 'me' }),
+    r('/api/bootstrap',              'api/bootstrap.ts'),
+    r('/api/income',                 'api/income.ts'),
+    r('/api/savings',                'api/savings.ts'),
+    r('/api/holdings',               'api/holdings.ts'),
+    r('/api/categories',             'api/[entity].ts', { entity: 'categories' }),
+    r('/api/savings-accounts',       'api/[entity].ts', { entity: 'savings-accounts' }),
+    r('/api/transactions/aggregate', 'api/transactions/aggregate.ts'),
+    r('/api/transactions',           'api/transactions/index.ts'),
+    r('/api/transactions/:id',       'api/transactions/[id].ts'),
+    r('/api/rollovers',              'api/rollovers/index.ts'),
+    r('/api/plaid/manage',           'api/plaid/manage.ts'),
+    r('/api/plaid/sync',             'api/plaid/sync.ts'),
+  ]
+}
+
+function parseCookies(header?: string): Record<string, string> {
+  const cookies: Record<string, string> = {}
+  if (!header) return cookies
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=')
+    if (idx === -1) continue
+    const k = part.slice(0, idx).trim()
+    const v = part.slice(idx + 1).trim()
+    try { cookies[k] = decodeURIComponent(v) } catch { cookies[k] = v }
+  }
+  return cookies
+}
+
+function readBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = []
+    req.on('data', (c: Buffer) => chunks.push(c))
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf-8').trim()
+      try { resolve(raw ? JSON.parse(raw) : {}) } catch { resolve({}) }
+    })
+    req.on('error', () => resolve({}))
+  })
+}
 
 function apiPlugin(): Plugin {
-  let apiApp: ReturnType<typeof express>
-
   return {
     name: 'api-handler',
-    async configureServer(server: ViteDevServer) {
-      apiApp = express()
-      apiApp.use(express.json())
-      apiApp.use(cookieParser())
+    configureServer(server: ViteDevServer) {
+      const routes = buildRoutes(server.config.root)
 
-      // Dynamically load and mount all API handlers
-      // Using Vite's ssrLoadModule so TypeScript is handled by Vite itself
-      const mountHandler = async (
-        method: 'all',
-        route: string,
-        modulePath: string,
-        paramMap?: (req: express.Request) => Record<string, string>,
-      ) => {
-        apiApp[method](route, async (req: express.Request, res: express.Response) => {
-          try {
-            const mod = await server.ssrLoadModule(modulePath)
-            const handler = mod.default
-            if (paramMap) {
-              Object.assign(req.query, paramMap(req))
-            }
-            await handler(req, res)
-          } catch (err) {
-            console.error(`[api] Error in ${modulePath}:`, err)
-            if (!res.headersSent) {
-              res.status(500).json({ error: 'Internal server error' })
-            }
+      server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+        const rawUrl = req.url ?? ''
+        if (!rawUrl.startsWith('/api')) return next()
+
+        const url = new URL(rawUrl, 'http://localhost')
+        const pathname = url.pathname
+
+        let matched: RouteEntry | null = null
+        let pathParams: Record<string, string> = {}
+        for (const route of routes) {
+          const m = pathname.match(route.pattern)
+          if (m) {
+            matched = route
+            route.paramKeys.forEach((k, i) => { pathParams[k] = m[i + 1] })
+            break
           }
+        }
+        if (!matched) return next()
+
+        const query: Record<string, string | string[]> = {}
+        url.searchParams.forEach((v, k) => {
+          const ex = query[k]
+          query[k] = ex ? (Array.isArray(ex) ? [...ex, v] : [ex, v]) : v
         })
-      }
+        Object.assign(query, pathParams, matched.staticParams ?? {})
 
-      await mountHandler('all', '/api/auth/login', '/api/auth/login.ts')
-      await mountHandler('all', '/api/auth/logout', '/api/auth/logout.ts')
-      await mountHandler('all', '/api/auth/me', '/api/auth/me.ts')
-      await mountHandler('all', '/api/bootstrap', '/api/bootstrap.ts')
-      await mountHandler('all', '/api/categories', '/api/categories.ts')
-      await mountHandler('all', '/api/income', '/api/income.ts')
-      await mountHandler('all', '/api/savings', '/api/savings.ts')
-      await mountHandler('all', '/api/savings-accounts', '/api/savings-accounts.ts')
-      await mountHandler('all', '/api/transactions', '/api/transactions/index.ts')
-      await mountHandler('all', '/api/transactions/history', '/api/transactions/history.ts')
-      await mountHandler('all', '/api/transactions/monthly-totals', '/api/transactions/monthly-totals.ts')
-      await mountHandler('all', '/api/transactions/annual-summary', '/api/transactions/annual-summary.ts')
-      await mountHandler('all', '/api/transactions/:id', '/api/transactions/[id].ts', (req) => ({ id: String(req.params.id) }))
-      await mountHandler('all', '/api/rollovers/close-month', '/api/rollovers/close-month.ts')
-      await mountHandler('all', '/api/rollovers', '/api/rollovers/index.ts')
-      await mountHandler('all', '/api/plaid/create-link-token', '/api/plaid/create-link-token.ts')
-      await mountHandler('all', '/api/plaid/exchange-token', '/api/plaid/exchange-token.ts')
-      await mountHandler('all', '/api/plaid/items', '/api/plaid/items.ts')
-      await mountHandler('all', '/api/plaid/sync-all', '/api/plaid/sync-all.ts')
-      await mountHandler('all', '/api/plaid/sync-transactions', '/api/plaid/sync-transactions.ts')
-      await mountHandler('all', '/api/plaid/sync-holdings', '/api/plaid/sync-holdings.ts')
-      await mountHandler('all', '/api/plaid/sync-balances', '/api/plaid/sync-balances.ts')
+        const body = await readBody(req)
+        const cookies = parseCookies(req.headers.cookie)
 
-      // Attach the express app as Vite middleware
-      server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
-        if (req.url?.startsWith('/api')) {
-          apiApp(req as express.Request, res as express.Response, next)
-        } else {
-          next()
+        // Augment req with properties API handlers expect
+        const augReq = Object.assign(req, { body, query, params: pathParams, cookies })
+
+        // Augment res with Vercel-compatible helpers
+        const augRes = res as ServerResponse & {
+          status(code: number): typeof augRes
+          json(data: unknown): void
+        }
+        augRes.status = (code: number) => { res.statusCode = code; return augRes }
+        augRes.json = (data: unknown) => {
+          if (!res.headersSent) res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify(data))
+        }
+
+        // Use /@fs/ + absolute path to avoid issues with [ ] in filenames on Windows
+        const fsUrl = '/@fs/' + matched.file.replace(/\\/g, '/')
+        try {
+          const mod = await server.ssrLoadModule(fsUrl)
+          await mod.default(augReq, augRes)
+        } catch (err) {
+          console.error(`[api] Error in ${matched.file}:`, err)
+          if (!res.headersSent) {
+            res.statusCode = 500
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify({ error: 'Internal server error' }))
+          }
         }
       })
     },

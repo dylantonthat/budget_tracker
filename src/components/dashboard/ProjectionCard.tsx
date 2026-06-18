@@ -49,7 +49,7 @@ export default function ProjectionCard({ snapshot, accounts, income, categories,
   const [spendHistory, setSpendHistory] = useState<{ year: number; month: number; total: number }[]>([])
 
   useEffect(() => {
-    fetch('/api/transactions/history?lookbackMonths=24')
+    fetch('/api/transactions/aggregate?type=history&lookbackMonths=24')
       .then((r) => r.ok ? r.json() : [])
       .then(setSpendHistory)
       .catch(() => {})

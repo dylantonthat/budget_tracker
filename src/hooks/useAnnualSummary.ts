@@ -12,7 +12,7 @@ export function useAnnualSummary(year: number) {
 
   useEffect(() => {
     setLoading(true)
-    fetch(`/api/transactions/annual-summary?year=${year}`)
+    fetch(`/api/transactions/aggregate?type=annual&year=${year}`)
       .then((r) => r.ok ? r.json() : [])
       .then((d) => { setData(d); setLoading(false) })
       .catch(() => setLoading(false))
