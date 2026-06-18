@@ -60,7 +60,7 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
     }
   }
 
-  const update = async (id: string, data: Partial<Transaction>) => {
+  const update = async (id: string, data: Partial<Transaction>): Promise<void> => {
     const res = await fetch(`/api/transactions/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -69,7 +69,6 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
     if (res.ok) {
       const updated = (await res.json()) as Transaction
       updateList((prev) => prev.map((t) => (t.id === id ? updated : t)))
-      return updated
     }
   }
 
