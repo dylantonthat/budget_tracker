@@ -61,7 +61,18 @@ export default function ConnectedBanksPanel() {
 
   const refreshNow = async () => {
     setRefreshing(true)
-    await fetch('/api/plaid/manage?type=all&force=true', { method: 'POST' })
+    const currentItems = await fetch('/api/plaid/manage').then((r) => r.json()) as PlaidItem[]
+    const investmentItems = currentItems.filter((i) => i.product === 'investments')
+    await Promise.all([
+      fetch('/api/plaid/manage?type=all&force=true', { method: 'POST' }),
+      ...investmentItems.map((i) =>
+        fetch('/api/plaid/manage?type=holdings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemId: i.itemId }),
+        })
+      ),
+    ])
     await syncBalances()
     await loadItems()
     setRefreshing(false)
@@ -254,7 +265,7 @@ function PlaidLinkButton({
       <PlaidLinkOpener
         token={linkToken}
         onSuccess={async (pub, meta) => {
-          await fetch('/api/plaid/manage?action=exchange', {
+          const res = await fetch('/api/plaid/manage?action=exchange', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -263,6 +274,14 @@ function PlaidLinkButton({
               product,
             }),
           })
+          const { itemId } = await res.json() as { itemId: string }
+          if (product === 'investments') {
+            await fetch('/api/plaid/manage?type=holdings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ itemId }),
+            })
+          }
           setLinkToken(null)
           onSuccess()
         }}

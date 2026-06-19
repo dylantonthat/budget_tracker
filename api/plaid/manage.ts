@@ -228,9 +228,10 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
       })
 
       return res.status(200).json({ totalValue, snapshot: updatedSnapshot, holdings: persistedHoldings })
-    } catch (err) {
-      console.error('Plaid sync-holdings error:', err)
-      return res.status(500).json({ error: 'Holdings sync failed' })
+    } catch (err: any) {
+      const detail = err?.response?.data ?? err?.message ?? String(err)
+      console.error('Plaid sync-holdings error:', detail)
+      return res.status(500).json({ error: 'Holdings sync failed', detail })
     }
   }
 
@@ -348,7 +349,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           create: { itemId: item_id, accessToken: access_token, institution, product },
         })
 
-        return res.status(200).json({ ok: true, institution, product })
+        return res.status(200).json({ ok: true, institution, product, itemId: item_id })
       } catch (err) {
         console.error('Plaid exchange-token error:', err)
         return res.status(500).json({ error: 'Failed to exchange token' })
