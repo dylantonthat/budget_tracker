@@ -52,12 +52,12 @@ export default function ConnectedBanksPanel() {
   }
 
   const syncBalances = useCallback(async () => {
-    await fetch('/api/plaid/sync?type=balances', { method: 'POST' })
+    await fetch('/api/plaid/manage?type=balances', { method: 'POST' })
   }, [])
 
   const refreshNow = async () => {
     setRefreshing(true)
-    await fetch('/api/plaid/sync?type=all&force=true', { method: 'POST' })
+    await fetch('/api/plaid/manage?type=all&force=true', { method: 'POST' })
     await syncBalances()
     await loadItems()
     setRefreshing(false)
