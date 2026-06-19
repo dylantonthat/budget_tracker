@@ -7,7 +7,7 @@ import type { PlaidItem } from '@/types'
 type BankSlug = 'wells_fargo' | 'chase' | 'amex' | 'discover' | 'fidelity' | 'robinhood'
 
 const SPENDING_BANKS: Array<{ slug: BankSlug; name: string; keywords: string[]; product: 'transactions' | 'investments' }> = [
-  { slug: 'wells_fargo', name: 'Wells Fargo',  keywords: ['wells fargo', 'platypus'], product: 'transactions' },
+  { slug: 'wells_fargo', name: 'Wells Fargo', keywords: ['wells fargo', 'platypus'], product: 'transactions' },
   { slug: 'chase',       name: 'Chase',         keywords: ['chase', 'jpmorgan'],       product: 'transactions' },
   { slug: 'amex',        name: 'American Express', keywords: ['amex', 'american express'],product: 'transactions' },
   { slug: 'discover',    name: 'Discover',      keywords: ['discover'],                product: 'transactions' },
@@ -99,7 +99,7 @@ export default function ConnectedBanksPanel() {
               product={bank.product}
               item={connected}
               loading={loading}
-              onConnect={async () => { await syncBalances(); await loadItems() }}
+              onConnect={async () => { await Promise.all([syncBalances(), loadItems()]) }}
               onDisconnect={() => connected && disconnect(connected.itemId)}
             />
           )
@@ -238,6 +238,9 @@ function PlaidLinkButton({
       body: JSON.stringify({ product, bank }),
     })
     const data = await res.json() as { link_token: string }
+    localStorage.setItem('plaid_link_token', data.link_token)
+    localStorage.setItem('plaid_link_product', product)
+    localStorage.setItem('plaid_link_bank', bank ?? '')
     setLinkToken(data.link_token)
     setFetching(false)
   }
@@ -283,12 +286,19 @@ function PlaidLinkOpener({
   onSuccess: (publicToken: string, metadata: { institution?: { name: string } }) => Promise<void>
   onExit: () => void
 }) {
+  const [loaded, setLoaded] = useState(false)
+
   const { open, ready } = usePlaidLink({
     token,
     onSuccess: (pub, meta) => {
       void onSuccess(pub, meta as { institution?: { name: string } })
     },
-    onExit,
+    onExit: (err, meta) => {
+      if (err) console.error('[Plaid exit]', err, meta)
+      onExit()
+    },
+    onLoad: () => setLoaded(true),
+    onEvent: (eventName, meta) => console.log('[Plaid]', eventName, meta),
   })
 
   useEffect(() => {
@@ -296,7 +306,7 @@ function PlaidLinkOpener({
   }, [ready, open])
 
   return (
-    <AppleButton size="sm" variant="secondary" disabled={!ready}>
+    <AppleButton size="sm" variant="secondary" disabled={!loaded}>
       Opening Plaid…
     </AppleButton>
   )

@@ -2,7 +2,6 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { PlaidApi, PlaidEnvironments, Configuration, Products, CountryCode } from 'plaid'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
-import { syncPlaidItemTransactions } from '../_plaidSync.js'
 
 const plaidConfig = new Configuration({
   basePath: PlaidEnvironments[process.env.PLAID_ENV as keyof typeof PlaidEnvironments || 'sandbox'],
@@ -66,19 +65,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         institution_id ??
         (plaidEnv === 'production' && bank ? productionInstitutionIds[bank] : undefined)
 
+      const appUrl = process.env.APP_URL
+      const redirectUri = appUrl ? `${appUrl}/oauth` : undefined
+
       try {
         const response = await plaidClient.linkTokenCreate({
-          user: { client_user_id: 'budget-owner' },
+          user: {
+            client_user_id: 'budget-owner',
+            ...(plaidEnv === 'production' && process.env.USER_PHONE_NUMBER ? { phone_number: process.env.USER_PHONE_NUMBER } : {}),
+            ...(plaidEnv === 'production' && process.env.USER_EMAIL        ? { email_address: process.env.USER_EMAIL }        : {}),
+          },
           client_name: 'Budget Tracker',
           products,
           country_codes: [CountryCode.Us],
           language: 'en',
           ...(resolvedInstitutionId ? { institution_id: resolvedInstitutionId } : {}),
+          ...(redirectUri ? { redirect_uri: redirectUri } : {}),
         })
         return res.status(200).json({ link_token: response.data.link_token })
-      } catch (err) {
-        console.error('Plaid create-link-token error:', err)
-        return res.status(500).json({ error: 'Failed to create link token' })
+      } catch (err: any) {
+        const detail = err?.response?.data ?? err?.message ?? String(err)
+        console.error('Plaid create-link-token error:', detail)
+        return res.status(500).json({ error: 'Failed to create link token', detail })
       }
     }
 
@@ -100,13 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           create: { itemId: item_id, accessToken: access_token, institution, product },
         })
 
-        let imported = 0
-        if (product === 'transactions') {
-          const result = await syncPlaidItemTransactions(item_id)
-          imported = result.imported
-        }
-
-        return res.status(200).json({ ok: true, institution, product, imported })
+        return res.status(200).json({ ok: true, institution, product })
       } catch (err) {
         console.error('Plaid exchange-token error:', err)
         return res.status(500).json({ error: 'Failed to exchange token' })

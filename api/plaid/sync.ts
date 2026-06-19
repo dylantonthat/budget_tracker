@@ -108,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     for (const item of items) {
       try {
-        const response = await sharedPlaidClient.accountsBalanceGet({ access_token: item.accessToken })
+        const response = await plaidClient.accountsBalanceGet({ access_token: item.accessToken })
         const entries = resolveBalanceEntries(item.institution)
 
         if (entries.length === 0) {

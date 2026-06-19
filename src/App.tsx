@@ -6,6 +6,7 @@ import Dashboard from '@/pages/Dashboard'
 import Transactions from '@/pages/Transactions'
 import Settings from '@/pages/Settings'
 import Login from '@/pages/Login'
+import OAuthCallback from '@/pages/OAuthCallback'
 import { PageEnter } from '@/components/ui/motion'
 
 function AuthGate({ children }: { children: React.ReactNode }) {
@@ -66,6 +67,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/oauth" element={<OAuthCallback />} />
         <Route
           path="/*"
           element={
