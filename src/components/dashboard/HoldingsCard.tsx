@@ -12,8 +12,8 @@ const fmtPct = (n: number) =>
 const INVESTMENT_KEYS = ['roth_ira', 'k401', 'robinhood']
 
 function portfolioValueAt(snapshot: SavingsSnapshot): number {
-  return snapshot.balances
-    .filter((b) => INVESTMENT_KEYS.includes(b.account.plaidKey ?? ''))
+  return (snapshot.balances ?? [])
+    .filter((b) => INVESTMENT_KEYS.includes(b.account?.plaidKey ?? ''))
     .reduce((sum, b) => sum + b.balance, 0)
 }
 
