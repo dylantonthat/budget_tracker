@@ -56,6 +56,7 @@ function buildRoutes(root: string): RouteEntry[] {
     r('/api/rollovers',              'api/rollovers/index.ts'),
     r('/api/plaid/manage',           'api/plaid/manage.ts'),
     r('/api/plaid/sync',             'api/plaid/sync.ts'),
+    r('/api/plaid/webhook',          'api/plaid/webhook.ts'),
   ]
 }
 

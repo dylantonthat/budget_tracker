@@ -1,5 +1,7 @@
 import AppleCard from '@/components/ui/AppleCard'
 import { useHoldings } from '@/hooks/useHoldings'
+import { useSavings } from '@/hooks/useSavings'
+import type { SavingsSnapshot } from '@/types'
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n)
@@ -7,8 +9,25 @@ const fmt = (n: number) =>
 const fmtPct = (n: number) =>
   `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
 
+const INVESTMENT_KEYS = ['roth_ira', 'k401', 'robinhood']
+
+function portfolioValueAt(snapshot: SavingsSnapshot): number {
+  return snapshot.balances
+    .filter((b) => INVESTMENT_KEYS.includes(b.account.plaidKey ?? ''))
+    .reduce((sum, b) => sum + b.balance, 0)
+}
+
+function snapshotNMonthsAgo(snapshots: SavingsSnapshot[], n: number): SavingsSnapshot | null {
+  const d = new Date()
+  let month = d.getMonth() + 1 - n
+  let year = d.getFullYear()
+  while (month <= 0) { month += 12; year-- }
+  return snapshots.find((s) => s.year === year && s.month === month) ?? null
+}
+
 export default function HoldingsCard() {
   const { holdings, loading } = useHoldings()
+  const { snapshots } = useSavings()
 
   if (loading) {
     return (
@@ -40,17 +59,43 @@ export default function HoldingsCard() {
   const totalGain = totalValue - totalCost
   const totalGainPct = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
 
+  const periods: Array<{ label: string; months: number }> = [
+    { label: '1M', months: 1 },
+    { label: '3M', months: 3 },
+    { label: '6M', months: 6 },
+    { label: '1Y', months: 12 },
+  ]
+
+  const periodGrowth = periods.map(({ label, months }) => {
+    const snap = snapshotNMonthsAgo(snapshots, months)
+    if (!snap) return { label, pct: null }
+    const past = portfolioValueAt(snap)
+    if (past === 0) return { label, pct: null }
+    return { label, pct: ((totalValue - past) / past) * 100 }
+  })
+
   return (
     <AppleCard>
       <div className="flex items-baseline justify-between mb-1">
         <h2 className="text-tagline text-ink font-semibold">Stocks</h2>
         <span className="text-caption-strong font-semibold text-ink">{fmt(totalValue)}</span>
       </div>
-      <div className="flex items-center gap-2 mb-5">
+      <div className="flex items-center gap-2 mb-3">
         <span className={`text-fine-print font-semibold ${totalGain >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
           {totalGain >= 0 ? '+' : ''}{fmt(totalGain)} ({fmtPct(totalGainPct)}) total
         </span>
         <span className="text-fine-print text-ink-48">unrealized</span>
+      </div>
+
+      <div className="flex gap-3 mb-5">
+        {periodGrowth.map(({ label, pct }) => (
+          <div key={label} className="flex flex-col items-center">
+            <span className="text-fine-print text-ink-48">{label}</span>
+            <span className={`text-fine-print font-semibold ${pct == null ? 'text-ink-48' : pct >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
+              {pct == null ? '—' : fmtPct(pct)}
+            </span>
+          </div>
+        ))}
       </div>
 
       <div className="space-y-3">

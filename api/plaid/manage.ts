@@ -1,19 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { PlaidApi, PlaidEnvironments, Configuration, Products, CountryCode } from 'plaid'
+import { Products, CountryCode } from 'plaid'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
-
-const plaidConfig = new Configuration({
-  basePath: PlaidEnvironments[process.env.PLAID_ENV as keyof typeof PlaidEnvironments || 'sandbox'],
-  baseOptions: {
-    headers: {
-      'PLAID-CLIENT-ID': process.env.PLAID_CLIENT_ID,
-      'PLAID-SECRET': process.env.PLAID_SECRET,
-    },
-  },
-})
-
-const plaidClient = new PlaidApi(plaidConfig)
+import { plaidClient } from '../_plaidSync.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireAuth(req, res)) return
@@ -60,20 +49,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         discover: 'ins_33',
       }
 
-      const plaidEnv = process.env.PLAID_ENV || 'sandbox'
       const resolvedInstitutionId =
         institution_id ??
-        (plaidEnv === 'production' && bank ? productionInstitutionIds[bank] : undefined)
+        (process.env.PLAID_ENV === 'production' && bank ? productionInstitutionIds[bank] : undefined)
 
       const appUrl = process.env.APP_URL
       const redirectUri = appUrl ? `${appUrl}/oauth` : undefined
+      const webhookUrl = appUrl ? `${appUrl}/api/plaid/webhook` : undefined
 
       try {
         const response = await plaidClient.linkTokenCreate({
           user: {
             client_user_id: 'budget-owner',
-            ...(plaidEnv === 'production' && process.env.USER_PHONE_NUMBER ? { phone_number: process.env.USER_PHONE_NUMBER } : {}),
-            ...(plaidEnv === 'production' && process.env.USER_EMAIL        ? { email_address: process.env.USER_EMAIL }        : {}),
+            ...(process.env.PLAID_ENV === 'production' && process.env.USER_PHONE_NUMBER ? { phone_number: process.env.USER_PHONE_NUMBER } : {}),
+            ...(process.env.PLAID_ENV === 'production' && process.env.USER_EMAIL        ? { email_address: process.env.USER_EMAIL }        : {}),
           },
           client_name: 'Budget Tracker',
           products,
@@ -81,6 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           language: 'en',
           ...(resolvedInstitutionId ? { institution_id: resolvedInstitutionId } : {}),
           ...(redirectUri ? { redirect_uri: redirectUri } : {}),
+          ...(webhookUrl ? { webhook: webhookUrl } : {}),
         })
         return res.status(200).json({ link_token: response.data.link_token })
       } catch (err: any) {
@@ -113,6 +103,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         console.error('Plaid exchange-token error:', err)
         return res.status(500).json({ error: 'Failed to exchange token' })
       }
+    }
+
+    // POST /api/plaid/manage?action=update-webhook — register webhook on all existing items
+    if (action === 'update-webhook') {
+      const appUrl = process.env.APP_URL
+      if (!appUrl) return res.status(400).json({ error: 'APP_URL not configured' })
+      const webhook = `${appUrl}/api/plaid/webhook`
+      const items = await prisma.plaidItem.findMany({ select: { itemId: true, accessToken: true } })
+      const results = await Promise.allSettled(
+        items.map((item) => plaidClient.itemWebhookUpdate({ access_token: item.accessToken, webhook }))
+      )
+      const failed = results.filter((r) => r.status === 'rejected').length
+      return res.status(200).json({ updated: items.length - failed, failed })
     }
 
     return res.status(400).json({ error: 'Unknown action' })

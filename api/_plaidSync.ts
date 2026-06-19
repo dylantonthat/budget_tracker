@@ -3,8 +3,15 @@ import { PlaidApi, PlaidEnvironments, Configuration } from 'plaid'
 import { prisma } from './_db.js'
 import { resolveBudgetCategoryName } from './_plaidCategoryMap.js'
 
+const plaidEnvKey = process.env.PLAID_ENV as keyof typeof PlaidEnvironments
+if (!plaidEnvKey || !(plaidEnvKey in PlaidEnvironments)) {
+  throw new Error(
+    `PLAID_ENV must be set to a valid Plaid environment (e.g. "sandbox" or "production"). Got: "${process.env.PLAID_ENV}"`
+  )
+}
+
 const plaidConfig = new Configuration({
-  basePath: PlaidEnvironments[process.env.PLAID_ENV as keyof typeof PlaidEnvironments || 'sandbox'],
+  basePath: PlaidEnvironments[plaidEnvKey],
   baseOptions: {
     headers: {
       'PLAID-CLIENT-ID': process.env.PLAID_CLIENT_ID,
