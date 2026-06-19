@@ -109,16 +109,16 @@ export default function Dashboard() {
                 <p className="text-fine-print text-ink-80 font-semibold uppercase tracking-wide">
                   {savingsTab === 'balances' ? 'Savings Balances' : 'Emergency Fund'}
                 </p>
-                <div className="flex items-center gap-1 bg-ink/10 rounded-full p-0.5">
+                <div className="flex items-center gap-0.5 bg-ink/8 rounded-full p-0.5">
                   {(['balances', 'emergency'] as const).map((t) => (
                     <button
                       key={t}
                       onClick={() => setSavingsTab(t)}
-                      className={`px-2 py-0.5 rounded-full text-fine-print font-semibold transition-colors ${
+                      className={`px-3 py-0.5 rounded-full text-fine-print font-semibold transition-colors ${
                         savingsTab === t ? 'bg-surface text-ink shadow-sm' : 'text-ink-48 hover:text-ink'
                       }`}
                     >
-                      {t === 'balances' ? 'Savings Balances' : 'Emergency Fund'}
+                      {t === 'balances' ? 'Balances' : 'Emergency'}
                     </button>
                   ))}
                 </div>
@@ -154,12 +154,12 @@ export default function Dashboard() {
               <p className="text-caption-strong text-ink-80 font-semibold uppercase tracking-wide">
                 {spendingTab === 'needs' ? 'Needs' : 'Lifestyle'}
               </p>
-              <div className="flex items-center gap-1 bg-ink/10 rounded-full p-0.5">
+              <div className="flex items-center gap-0.5 bg-ink/8 rounded-full p-0.5">
                 {(['needs', 'lifestyle'] as const).map((t) => (
                   <button
                     key={t}
                     onClick={() => setSpendingTab(t)}
-                    className={`px-3 py-1 rounded-full text-caption font-semibold transition-colors ${
+                    className={`px-3 py-0.5 rounded-full text-fine-print font-semibold transition-colors ${
                       spendingTab === t ? 'bg-surface text-ink shadow-sm' : 'text-ink-48 hover:text-ink'
                     }`}
                   >

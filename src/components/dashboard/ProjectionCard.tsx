@@ -131,12 +131,12 @@ export default function ProjectionCard({ snapshot, accounts, income, categories,
         <h2 className="text-tagline text-ink font-semibold">
           {tab === 'ytd' ? `${year} Year to Date` : 'FIRE Projection'}
         </h2>
-        <div className="flex items-center gap-1 bg-ink/10 rounded-full p-0.5">
+        <div className="flex items-center gap-0.5 bg-ink/8 rounded-full p-0.5">
           {(['ytd', 'fire'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-3 py-1 rounded-full text-caption font-semibold transition-colors ${
+              className={`px-3 py-0.5 rounded-full text-fine-print font-semibold transition-colors ${
                 tab === t ? 'bg-surface text-ink shadow-sm' : 'text-ink-48 hover:text-ink'
               }`}
             >

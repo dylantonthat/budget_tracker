@@ -1,45 +1,34 @@
 import AppleCard from '@/components/ui/AppleCard'
 import { useHoldings } from '@/hooks/useHoldings'
-import { useSavings } from '@/hooks/useSavings'
-import type { SavingsSnapshot } from '@/types'
 
-const fmt = (n: number) =>
+const fmtTotal = (n: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
+
+const fmtGain = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n)
 
-const fmtPct = (n: number) =>
-  `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
+const fmtValue = (n: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n)
 
-const INVESTMENT_KEYS = ['roth_ira', 'k401', 'robinhood']
+const fmtPct = (n: number) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
 
-function portfolioValueAt(snapshot: SavingsSnapshot): number {
-  return (snapshot.balances ?? [])
-    .filter((b) => INVESTMENT_KEYS.includes(b.account?.plaidKey ?? ''))
-    .reduce((sum, b) => sum + b.balance, 0)
-}
-
-function snapshotNMonthsAgo(snapshots: SavingsSnapshot[], n: number): SavingsSnapshot | null {
-  const d = new Date()
-  let month = d.getMonth() + 1 - n
-  let year = d.getFullYear()
-  while (month <= 0) { month += 12; year-- }
-  return snapshots.find((s) => s.year === year && s.month === month) ?? null
+function cleanName(name: string): string {
+  return name
+    .replace(/\s*-\s*(Ordinary Shares?|Common Stock|Class [A-Z]|ADR|ETF).*$/i, '')
+    .replace(/\s+(Inc\.?|Corp\.?|Ltd\.?|plc\.?|LLC\.?)$/i, '')
+    .trim()
 }
 
 export default function HoldingsCard() {
-  const { holdings, loading } = useHoldings()
-  const { snapshots } = useSavings()
+  const { holdings, portfolioTotalGain, portfolioCostBasis, loading } = useHoldings()
 
   if (loading) {
     return (
       <AppleCard>
-        <h2 className="text-tagline text-ink font-semibold mb-4">Stocks</h2>
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="animate-pulse flex justify-between">
-              <div className="h-4 bg-ink/10 rounded w-1/3" />
-              <div className="h-4 bg-ink/10 rounded w-1/4" />
-            </div>
-          ))}
+        <div className="animate-pulse space-y-2">
+          <div className="h-4 bg-ink/10 rounded w-1/3" />
+          <div className="h-6 bg-ink/10 rounded w-1/2" />
+          <div className="h-3 bg-ink/10 rounded w-2/3" />
         </div>
       </AppleCard>
     )
@@ -48,90 +37,74 @@ export default function HoldingsCard() {
   if (holdings.length === 0) {
     return (
       <AppleCard>
-        <h2 className="text-tagline text-ink font-semibold mb-4">Stocks</h2>
-        <p className="text-caption text-ink-48">No holdings synced yet. Connect Robinhood via Plaid and sync to see your positions.</p>
+        <h2 className="text-tagline text-ink font-semibold mb-2">Stocks</h2>
+        <p className="text-caption text-ink-48">No holdings synced yet.</p>
       </AppleCard>
     )
   }
 
   const totalValue = holdings.reduce((s, h) => s + h.currentValue, 0)
-  const totalCost = holdings.reduce((s, h) => s + (h.costBasis ?? h.currentValue), 0)
-  const totalGain = totalValue - totalCost
-  const totalGainPct = totalCost > 0 ? (totalGain / totalCost) * 100 : 0
 
-  const periods: Array<{ label: string; months: number }> = [
-    { label: '1M', months: 1 },
-    { label: '3M', months: 3 },
-    { label: '6M', months: 6 },
-    { label: '1Y', months: 12 },
-  ]
-
-  const periodGrowth = periods.map(({ label, months }) => {
-    const snap = snapshotNMonthsAgo(snapshots, months)
-    if (!snap) return { label, pct: null }
-    const past = portfolioValueAt(snap)
-    if (past === 0) return { label, pct: null }
-    return { label, pct: ((totalValue - past) / past) * 100 }
-  })
+  // Use gain stored at sync time from Plaid's raw response — matches what Robinhood shows
+  const totalGain = portfolioTotalGain
+  const totalGainPct = portfolioCostBasis !== null && portfolioCostBasis > 0 && totalGain !== null
+    ? (totalGain / portfolioCostBasis) * 100
+    : null
 
   return (
-    <AppleCard>
+    <AppleCard className="flex flex-col h-full">
       <div className="flex items-baseline justify-between mb-1">
         <h2 className="text-tagline text-ink font-semibold">Stocks</h2>
-        <span className="text-caption-strong font-semibold text-ink">{fmt(totalValue)}</span>
-      </div>
-      <div className="flex items-center gap-2 mb-3">
-        <span className={`text-fine-print font-semibold ${totalGain >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
-          {totalGain >= 0 ? '+' : ''}{fmt(totalGain)} ({fmtPct(totalGainPct)}) total
-        </span>
-        <span className="text-fine-print text-ink-48">unrealized</span>
+        <span className="text-tagline font-semibold text-status-green">{fmtTotal(totalValue)}</span>
       </div>
 
-      <div className="flex gap-3 mb-5">
-        {periodGrowth.map(({ label, pct }) => (
-          <div key={label} className="flex flex-col items-center">
-            <span className="text-fine-print text-ink-48">{label}</span>
-            <span className={`text-fine-print font-semibold ${pct == null ? 'text-ink-48' : pct >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
-              {pct == null ? '—' : fmtPct(pct)}
-            </span>
-          </div>
-        ))}
-      </div>
+      {totalGainPct !== null && (
+        <div className="flex items-center gap-2 mb-4">
+          <span className={`text-fine-print font-semibold ${totalGain >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
+            {totalGain >= 0 ? '+' : ''}{fmtGain(totalGain)} ({fmtPct(totalGainPct)}) all time
+          </span>
+          <span className="text-fine-print text-ink-48">unrealized</span>
+        </div>
+      )}
 
-      <div className="space-y-3">
-        {holdings.map((h) => {
-          const cost = h.costBasis ?? h.currentValue
-          const gain = h.currentValue - cost
-          const gainPct = cost > 0 ? (gain / cost) * 100 : 0
-          const isPositive = gain >= 0
+      <div className="overflow-y-auto max-h-80 space-y-3 scrollbar-hide">
+        {holdings
+          .filter((h) => !['DOGE', 'DOGECOIN'].includes((h.ticker ?? '').toUpperCase()) && !/dogecoin/i.test(h.name))
+          .map((h) => {
+            const gainPct = h.costBasis !== null && h.costBasis > 0
+              ? ((h.currentValue - h.costBasis) / h.costBasis) * 100
+              : null
+            const displayName = cleanName(h.ticker ? h.name : '')
 
-          return (
-            <div key={h.id} className="flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-divider flex items-center justify-center flex-shrink-0">
-                  <span className="text-fine-print font-bold text-ink-80">
-                    {(h.ticker ?? h.name).slice(0, 3).toUpperCase()}
-                  </span>
+            return (
+              <div key={h.id} className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-md bg-divider flex items-center justify-center flex-shrink-0">
+                    <span className="text-fine-print font-bold text-ink-80">
+                      {(h.ticker ?? h.name).slice(0, 3).toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-caption font-semibold text-ink leading-tight">{h.ticker ?? cleanName(h.name)}</p>
+                    {displayName && <p className="text-fine-print text-ink-48 truncate leading-tight">{displayName}</p>}
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-caption font-semibold text-ink truncate">{h.ticker ?? h.name}</p>
-                  <p className="text-fine-print text-ink-48 truncate">{h.ticker ? h.name : ''}</p>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-caption font-semibold text-ink">{fmtValue(h.currentValue)}</p>
+                  <p className="text-fine-print text-ink-48">
+                    {h.quantity % 1 === 0 ? h.quantity : h.quantity.toFixed(4)} sh
+                    {h.currentPrice !== null ? ` @ ${fmtValue(h.currentPrice)}` : ''}
+                  </p>
+                  {gainPct !== null && (
+                    <p className={`text-fine-print font-medium ${gainPct >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
+                      {fmtPct(gainPct)}
+                    </p>
+                  )}
                 </div>
               </div>
-              <div className="text-right flex-shrink-0 ml-3">
-                <p className="text-caption font-semibold text-ink">{fmt(h.currentValue)}</p>
-                <p className={`text-fine-print font-medium ${isPositive ? 'text-kpi-green-text' : 'text-status-red'}`}>
-                  {fmtPct(gainPct)}
-                </p>
-              </div>
-            </div>
-          )
-        })}
+            )
+          })}
       </div>
-
-      <p className="text-fine-print text-ink-48 mt-4 pt-3 border-t border-hairline">
-        Synced via Plaid · prices from last market close
-      </p>
     </AppleCard>
   )
 }

@@ -1,14 +1,20 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import bcrypt from 'bcryptjs'
-import { Ratelimit } from '@upstash/ratelimit'
-import { Redis } from '@upstash/redis'
 import { signToken, setCookieHeader, clearCookieHeader, verifyAuth } from '../_auth.js'
 
-const ratelimit = new Ratelimit({
-  redis: Redis.fromEnv(),
-  limiter: Ratelimit.slidingWindow(5, '15 m'),
-  prefix: 'login',
-})
+const hasRedis = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
+
+let ratelimit: { limit: (key: string) => Promise<{ success: boolean; reset: number }> } | null = null
+
+if (hasRedis) {
+  const { Ratelimit } = await import('@upstash/ratelimit')
+  const { Redis } = await import('@upstash/redis')
+  ratelimit = new Ratelimit({
+    redis: Redis.fromEnv(),
+    limiter: Ratelimit.slidingWindow(5, '15 m'),
+    prefix: 'login',
+  })
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = req.query.action as string
@@ -21,11 +27,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       req.socket.remoteAddress ??
       'unknown'
 
-    const { success, reset } = await ratelimit.limit(ip)
-    if (!success) {
-      const retryAfter = Math.ceil((reset - Date.now()) / 1000)
-      res.setHeader('Retry-After', retryAfter)
-      return res.status(429).json({ error: 'Too many attempts. Try again later.' })
+    if (ratelimit) {
+      const { success, reset } = await ratelimit.limit(ip)
+      if (!success) {
+        const retryAfter = Math.ceil((reset - Date.now()) / 1000)
+        res.setHeader('Retry-After', retryAfter)
+        return res.status(429).json({ error: 'Too many attempts. Try again later.' })
+      }
     }
 
     const { username, password } = req.body as { username: string; password: string }

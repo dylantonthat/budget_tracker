@@ -173,6 +173,20 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
         0
       )
 
+      // Compute total gain directly from Plaid's raw data
+      const totalCostBasis = holdings
+        .filter((h) => h.cost_basis !== null && h.cost_basis !== undefined)
+        .reduce((sum, h) => sum + h.cost_basis!, 0)
+      const totalCurrentOfCostHoldings = holdings
+        .filter((h) => h.cost_basis !== null && h.cost_basis !== undefined)
+        .reduce((sum, h) => sum + (h.institution_value ?? h.quantity * (h.institution_price ?? 0)), 0)
+      const portfolioTotalGain = totalCurrentOfCostHoldings - totalCostBasis
+
+      // Build map of current tickers from Plaid so we can remove stale holdings
+      const currentTickers = new Set(
+        holdings.map((h) => securityMap.get(h.security_id)?.ticker_symbol ?? null).filter((t): t is string => t !== null)
+      )
+
       await Promise.all(
         holdings.map((h) => {
           const security = securityMap.get(h.security_id)
@@ -187,6 +201,18 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
           })
         })
       )
+
+      // Remove holdings that are no longer in Robinhood
+      await prisma.investmentHolding.deleteMany({
+        where: { plaidItemId: plaidItem.id, ticker: { notIn: Array.from(currentTickers) } },
+      })
+
+      // Persist portfolio-level gain computed from Plaid's raw response
+      await prisma.appSettings.upsert({
+        where: { id: 'default' },
+        update: { portfolioCostBasis: totalCostBasis, portfolioTotalGain },
+        create: { id: 'default', portfolioCostBasis: totalCostBasis, portfolioTotalGain },
+      })
 
       const institution = plaidItem.institution.toLowerCase()
       let plaidKey: string | null = null

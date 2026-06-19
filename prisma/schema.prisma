@@ -9,9 +9,11 @@ datasource db {
 }
 
 model AppSettings {
-  id                 String   @id @default("default")
-  onboardingComplete Boolean  @default(false)
-  updatedAt          DateTime @updatedAt
+  id                   String   @id @default("default")
+  onboardingComplete   Boolean  @default(false)
+  portfolioCostBasis   Float?
+  portfolioTotalGain   Float?
+  updatedAt            DateTime @updatedAt
 }
 
 model IncomeConfig {
