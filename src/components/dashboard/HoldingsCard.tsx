@@ -46,10 +46,10 @@ export default function HoldingsCard() {
   const totalValue = holdings.reduce((s, h) => s + h.currentValue, 0)
 
   // Use gain stored at sync time from Plaid's raw response — matches what Robinhood shows
-  const totalGain = portfolioTotalGain
-  const totalGainPct = portfolioCostBasis !== null && portfolioCostBasis > 0 && totalGain !== null
-    ? (totalGain / portfolioCostBasis) * 100
-    : null
+  const totalGainPct =
+    portfolioTotalGain !== null && portfolioCostBasis !== null && portfolioCostBasis > 0
+      ? (portfolioTotalGain / portfolioCostBasis) * 100
+      : null
 
   return (
     <AppleCard className="flex flex-col h-full">
@@ -58,10 +58,10 @@ export default function HoldingsCard() {
         <span className="text-tagline font-semibold text-status-green">{fmtTotal(totalValue)}</span>
       </div>
 
-      {totalGainPct !== null && (
+      {portfolioTotalGain !== null && totalGainPct !== null && (
         <div className="flex items-center gap-2 mb-4">
-          <span className={`text-fine-print font-semibold ${totalGain >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
-            {totalGain >= 0 ? '+' : ''}{fmtGain(totalGain)} ({fmtPct(totalGainPct)}) all time
+          <span className={`text-fine-print font-semibold ${portfolioTotalGain >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
+            {portfolioTotalGain >= 0 ? '+' : ''}{fmtGain(portfolioTotalGain)} ({fmtPct(totalGainPct)}) all time
           </span>
           <span className="text-fine-print text-ink-48">unrealized</span>
         </div>

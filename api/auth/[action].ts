@@ -2,18 +2,23 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import bcrypt from 'bcryptjs'
 import { signToken, setCookieHeader, clearCookieHeader, verifyAuth } from '../_auth.js'
 
-const hasRedis = !!(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN)
+type Ratelimiter = { limit: (key: string) => Promise<{ success: boolean; reset: number }> }
+let ratelimit: Ratelimiter | null = null
+let ratelimitReady = false
 
-let ratelimit: { limit: (key: string) => Promise<{ success: boolean; reset: number }> } | null = null
-
-if (hasRedis) {
-  const { Ratelimit } = await import('@upstash/ratelimit')
-  const { Redis } = await import('@upstash/redis')
-  ratelimit = new Ratelimit({
-    redis: Redis.fromEnv(),
-    limiter: Ratelimit.slidingWindow(5, '15 m'),
-    prefix: 'login',
-  })
+async function getRatelimit(): Promise<Ratelimiter | null> {
+  if (ratelimitReady) return ratelimit
+  ratelimitReady = true
+  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    const { Ratelimit } = await import('@upstash/ratelimit')
+    const { Redis } = await import('@upstash/redis')
+    ratelimit = new Ratelimit({
+      redis: Redis.fromEnv(),
+      limiter: Ratelimit.slidingWindow(5, '15 m'),
+      prefix: 'login',
+    })
+  }
+  return ratelimit
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -27,8 +32,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       req.socket.remoteAddress ??
       'unknown'
 
-    if (ratelimit) {
-      const { success, reset } = await ratelimit.limit(ip)
+    const rl = await getRatelimit()
+    if (rl) {
+      const { success, reset } = await rl.limit(ip)
       if (!success) {
         const retryAfter = Math.ceil((reset - Date.now()) / 1000)
         res.setHeader('Retry-After', retryAfter)
