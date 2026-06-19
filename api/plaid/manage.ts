@@ -297,24 +297,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const action = req.query.action as string | undefined
 
     if (action === 'link-token') {
-      const { product, institution_id, bank } = req.body as {
+      const { product, institution_id } = req.body as {
         product: 'transactions' | 'investments'
         institution_id?: string
-        bank?: 'wells_fargo' | 'chase' | 'amex' | 'discover'
       }
 
       const products: Products[] = product === 'investments' ? [Products.Investments] : [Products.Transactions]
-
-      const productionInstitutionIds: Record<string, string> = {
-        wells_fargo: 'ins_127989',
-        chase: 'ins_56',
-        amex: 'ins_10',
-        discover: 'ins_33',
-      }
-
-      const resolvedInstitutionId =
-        institution_id ??
-        (process.env.PLAID_ENV === 'production' && bank ? productionInstitutionIds[bank] : undefined)
 
       const appUrl = process.env.APP_URL
       const redirectUri = appUrl ? `${appUrl}/oauth` : undefined
@@ -331,7 +319,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           products,
           country_codes: [CountryCode.Us],
           language: 'en',
-          ...(resolvedInstitutionId ? { institution_id: resolvedInstitutionId } : {}),
+          ...(institution_id ? { institution_id } : {}),
           ...(redirectUri ? { redirect_uri: redirectUri } : {}),
           ...(webhookUrl ? { webhook: webhookUrl } : {}),
         })
