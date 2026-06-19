@@ -58,7 +58,8 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({ synced: 0, imported: 0, skipped: true, lastSynced: latest?.toISOString() ?? null })
       }
 
-      const result = await syncAllTransactionItems()
+      const resetCursor = req.query.resetCursor === 'true'
+      const result = await syncAllTransactionItems(resetCursor)
       return res.status(200).json({ ...result, skipped: false, lastSynced: new Date().toISOString() })
     } catch (err) {
       console.error('Plaid sync-all error:', err)

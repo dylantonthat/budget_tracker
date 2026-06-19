@@ -59,6 +59,8 @@ export default function ConnectedBanksPanel() {
     await fetch('/api/plaid/manage?type=all&force=true', { method: 'POST' })
   }, [])
 
+  const [resyncingAll, setResyncingAll] = useState(false)
+
   const refreshNow = async () => {
     setRefreshing(true)
     const currentItems = await fetch('/api/plaid/manage').then((r) => r.json()) as PlaidItem[]
@@ -78,6 +80,13 @@ export default function ConnectedBanksPanel() {
     setRefreshing(false)
   }
 
+  const resyncAllHistory = async () => {
+    setResyncingAll(true)
+    await fetch('/api/plaid/manage?type=all&force=true&resetCursor=true', { method: 'POST' })
+    await loadItems()
+    setResyncingAll(false)
+  }
+
   const lastSynced = allItems.reduce<Date | null>((latest, item) => {
     if (!item.lastSynced) return latest
     const d = new Date(item.lastSynced)
@@ -91,9 +100,14 @@ export default function ConnectedBanksPanel() {
           Connect each bank once. Transactions sync automatically when you open the Transactions page.
         </p>
         {allItems.length > 0 && (
-          <AppleButton size="sm" variant="ghost" onClick={refreshNow} loading={refreshing}>
-            Refresh now
-          </AppleButton>
+          <div className="flex gap-2">
+            <AppleButton size="sm" variant="ghost" onClick={resyncAllHistory} loading={resyncingAll}>
+              Resync all history
+            </AppleButton>
+            <AppleButton size="sm" variant="ghost" onClick={refreshNow} loading={refreshing}>
+              Refresh now
+            </AppleButton>
+          </div>
         )}
       </div>
 

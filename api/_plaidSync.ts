@@ -42,6 +42,15 @@ function plaidCategories(tx: PlaidTransaction) {
   }
 }
 
+function shouldSkipTransaction(tx: PlaidTransaction, institution: string): boolean {
+  const inst = institution.toLowerCase()
+  if (inst.includes('wells fargo') || inst.includes('wellsfargo') || inst.includes('platypus')) {
+    const primary = tx.personal_finance_category?.primary ?? ''
+    if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT') return true
+  }
+  return false
+}
+
 async function upsertPlaidTransaction(
   tx: PlaidTransaction,
   institution: string,
@@ -121,11 +130,29 @@ async function upsertPlaidTransaction(
   })
 }
 
-export async function syncPlaidItemTransactions(itemId: string): Promise<{ imported: number }> {
+export async function syncPlaidItemTransactions(itemId: string, resetCursor = false): Promise<{ imported: number }> {
   const plaidItem = await prisma.plaidItem.findUnique({ where: { itemId } })
   if (!plaidItem) throw new Error('Plaid item not found')
   if (plaidItem.product !== 'transactions') {
     return { imported: 0 }
+  }
+
+  if (resetCursor) {
+    await prisma.plaidItem.update({ where: { itemId }, data: { syncCursor: null } })
+
+    // Remove previously imported transfers that are now filtered out
+    const inst = plaidItem.institution.toLowerCase()
+    if (inst.includes('wells fargo') || inst.includes('wellsfargo') || inst.includes('platypus')) {
+      await prisma.transaction.deleteMany({
+        where: {
+          plaidInstitution: plaidItem.institution,
+          OR: [
+            { plaidCategoryPrimary: 'TRANSFER_IN' },
+            { plaidCategoryPrimary: 'TRANSFER_OUT' },
+          ],
+        },
+      })
+    }
   }
 
   const [categoryLookup, ruleMap] = await Promise.all([
@@ -134,7 +161,7 @@ export async function syncPlaidItemTransactions(itemId: string): Promise<{ impor
   ])
   const institution = plaidItem.institution
 
-  let cursor: string | undefined = plaidItem.syncCursor ?? undefined
+  let cursor: string | undefined = resetCursor ? undefined : (plaidItem.syncCursor ?? undefined)
   let added = 0
   let hasMore = true
   let finalCursor: string | undefined = cursor
@@ -148,11 +175,13 @@ export async function syncPlaidItemTransactions(itemId: string): Promise<{ impor
     const { added: newTxs, modified, removed, next_cursor, has_more } = response.data
 
     for (const tx of newTxs) {
+      if (shouldSkipTransaction(tx, institution)) continue
       await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap)
       added++
     }
 
     for (const tx of modified) {
+      if (shouldSkipTransaction(tx, institution)) continue
       await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap)
     }
 
@@ -176,14 +205,14 @@ export async function syncPlaidItemTransactions(itemId: string): Promise<{ impor
   return { imported: added }
 }
 
-export async function syncAllTransactionItems(): Promise<{ synced: number; imported: number }> {
+export async function syncAllTransactionItems(resetCursor = false): Promise<{ synced: number; imported: number }> {
   const items = await prisma.plaidItem.findMany({
     where: { product: 'transactions' },
   })
 
   let imported = 0
   for (const item of items) {
-    const result = await syncPlaidItemTransactions(item.itemId)
+    const result = await syncPlaidItemTransactions(item.itemId, resetCursor)
     imported += result.imported
   }
 
