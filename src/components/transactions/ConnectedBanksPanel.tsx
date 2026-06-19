@@ -55,6 +55,10 @@ export default function ConnectedBanksPanel() {
     await fetch('/api/plaid/manage?type=balances', { method: 'POST' })
   }, [])
 
+  const syncTransactions = useCallback(async () => {
+    await fetch('/api/plaid/manage?type=all&force=true', { method: 'POST' })
+  }, [])
+
   const refreshNow = async () => {
     setRefreshing(true)
     await fetch('/api/plaid/manage?type=all&force=true', { method: 'POST' })
@@ -99,7 +103,7 @@ export default function ConnectedBanksPanel() {
               product={bank.product}
               item={connected}
               loading={loading}
-              onConnect={async () => { await Promise.all([syncBalances(), loadItems()]) }}
+              onConnect={async () => { await Promise.all([syncBalances(), syncTransactions(), loadItems()]) }}
               onDisconnect={() => connected && disconnect(connected.itemId)}
             />
           )
