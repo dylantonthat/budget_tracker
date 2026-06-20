@@ -34,8 +34,6 @@ export default function SpendingSummary({ transactions, categories, loading, ref
     return t.splits.some((s) => s.categoryId === bufferId)
   }).length
 
-  const overriddenCount = spendingTxs.filter((t) => t.isUserOverridden).length
-
   if (loading) {
     return (
       <AppleCard className="mb-10">
@@ -63,10 +61,6 @@ export default function SpendingSummary({ transactions, categories, loading, ref
         <div className="rounded-lg bg-input-editable/40 p-4">
           <p className="text-caption text-ink-48">Uncategorized</p>
           <p className="text-body-strong font-semibold text-ink mt-1">{uncategorizedCount}</p>
-        </div>
-        <div className="rounded-lg bg-apple-blue/5 border border-apple-blue/20 p-4">
-          <p className="text-caption text-ink-48">Rules active</p>
-          <p className="text-body-strong font-semibold text-apple-blue mt-1">{overriddenCount}</p>
         </div>
       </div>
 

@@ -251,7 +251,6 @@ function TransactionRow({
       ? tx.splits.map((s) => ({ categoryId: s.categoryId, amount: s.amount }))
       : [{ categoryId: '', amount: tx.totalAmount }]
   )
-  const [tags, setTags] = useState(tx.tags?.join(', ') ?? '')
   const [saving, setSaving] = useState(false)
 
   const primaryCategory = tx.splits[0] ? categoryMap.get(tx.splits[0].categoryId) : undefined
@@ -261,10 +260,7 @@ function TransactionRow({
   const handleSave = async () => {
     if (!onUpdate) return
     setSaving(true)
-    await onUpdate(tx.id, {
-      splits,
-      tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
-    })
+    await onUpdate(tx.id, { splits })
     setSaving(false)
     setExpanded(false)
   }
@@ -275,7 +271,6 @@ function TransactionRow({
         ? tx.splits.map((s) => ({ categoryId: s.categoryId, amount: s.amount }))
         : [{ categoryId: '', amount: tx.totalAmount }]
     )
-    setTags(tx.tags?.join(', ') ?? '')
     setExpanded(false)
   }
 
@@ -312,11 +307,6 @@ function TransactionRow({
                   pending
                 </span>
               )}
-              {tx.tags?.map((tag) => (
-                <span key={tag} className="text-fine-print text-ink-48 bg-divider px-1.5 py-0.5 rounded-sm">
-                  {tag}
-                </span>
-              ))}
             </div>
             <p className="text-caption text-ink-48 mt-0.5">
               {new Date(tx.date).toLocaleDateString()}
@@ -366,9 +356,9 @@ function TransactionRow({
             </p>
 
             {splits.map((split, i) => (
-              <div key={i} className="flex items-center gap-2 flex-wrap">
+              <div key={i} className="flex items-center gap-2">
                 <select
-                  className="input-editable text-caption flex-1 min-w-[160px]"
+                  className="input-editable text-caption w-48"
                   value={split.categoryId}
                   onChange={(e) => updateSplit(i, 'categoryId', e.target.value)}
                 >
@@ -383,14 +373,6 @@ function TransactionRow({
                     </optgroup>
                   ))}
                 </select>
-
-                <input
-                  type="number"
-                  step="0.01"
-                  className="input-editable text-caption w-28"
-                  value={split.amount}
-                  onChange={(e) => updateSplit(i, 'amount', parseFloat(e.target.value) || 0)}
-                />
 
                 {splits.length > 1 && (
                   <button
@@ -416,20 +398,6 @@ function TransactionRow({
             >
               + Add split
             </button>
-          </div>
-
-          <div>
-            <p className="text-fine-print font-semibold text-ink-48 uppercase tracking-wide mb-1">
-              Tags
-            </p>
-            <input
-              type="text"
-              className="input-editable text-caption w-full"
-              placeholder="#impulse, #recurring"
-              value={tags}
-              onChange={(e) => setTags(e.target.value)}
-            />
-            <p className="text-fine-print text-ink-48 mt-1">Comma-separated</p>
           </div>
 
           <div className="flex items-center gap-2">

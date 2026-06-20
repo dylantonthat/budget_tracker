@@ -29,7 +29,7 @@ export default function Transactions() {
 
   const { year, month } = viewDate
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
-  const { transactions: unreviewed, update: updateUnreviewed } = useTransactions(year, month, false)
+  const { transactions: unreviewed, update: updateUnreviewed, refetch: refetchUnreviewed } = useTransactions(year, month, false)
   const { categories } = useCategories()
   const { statusLabel, refresh } = usePlaidSync(refetch)
 
@@ -67,12 +67,12 @@ export default function Transactions() {
 
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
     await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
-    await refetch()
+    await Promise.all([refetch(), refetchUnreviewed()])
   }
 
   const handleDismiss = async (id: string) => {
     await updateUnreviewed(id, { reviewed: true } as Parameters<typeof updateUnreviewed>[1])
-    await refetch()
+    await Promise.all([refetch(), refetchUnreviewed()])
   }
 
   return (
