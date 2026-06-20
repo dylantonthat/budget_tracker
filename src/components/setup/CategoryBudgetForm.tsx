@@ -19,12 +19,12 @@ const COLOR_PRESETS = [
 
 const SPECIAL_CATEGORIES = ['Emergency Fund', 'Robinhood']
 
+const fmt = (n: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
+
 export default function CategoryBudgetForm() {
   const { categories, update, create, remove, loading } = useCategories()
   const [addingBucket, setAddingBucket] = useState<Bucket | null>(null)
-
-  const fmt = (n: number) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
 
   if (loading) {
     return <p className="text-caption text-ink-48">Loading categories…</p>
@@ -55,13 +55,13 @@ export default function CategoryBudgetForm() {
                       </div>
                       <div className="pl-3 border-l border-hairline ml-1 space-y-0">
                         {item.categories.map((cat) => (
-                          <CategoryRow key={cat.id} category={cat} onUpdate={update} onRemove={remove} />
+                          <CategoryRow key={cat.id} category={cat} categories={categories} onUpdate={update} onRemove={remove} />
                         ))}
                       </div>
                     </div>
                   )
                 }
-                return <CategoryRow key={item.category.id} category={item.category} onUpdate={update} onRemove={remove} />
+                return <CategoryRow key={item.category.id} category={item.category} categories={categories} onUpdate={update} onRemove={remove} />
               })}
               {addingBucket === bucket ? (
                 <AddCategoryRow
@@ -94,22 +94,20 @@ export default function CategoryBudgetForm() {
 
 function CategoryRow({
   category,
+  categories,
   onUpdate,
   onRemove,
 }: {
   category: BudgetCategory
+  categories: BudgetCategory[]
   onUpdate: (id: string, patch: Partial<BudgetCategory>) => Promise<void>
   onRemove: (id: string) => Promise<{ ok: true } | { ok: false; error: string }>
 }) {
-  const [value, setValue] = useState(category.monthlyTarget)
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [editing, setEditing] = useState(false)
   const { saved, triggerSaved } = useSaveFeedback()
-
-  useEffect(() => {
-    setValue(category.monthlyTarget)
-  }, [category.monthlyTarget])
 
   const warning = SPECIAL_CATEGORIES.includes(category.name)
     ? `"${category.name}" is used by automatic savings milestones. `
@@ -127,6 +125,21 @@ function CategoryRow({
     }
   }
 
+  if (editing) {
+    return (
+      <EditCategoryRow
+        category={category}
+        categories={categories}
+        onSave={async (patch) => {
+          await onUpdate(category.id, patch)
+          setEditing(false)
+          triggerSaved()
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    )
+  }
+
   return (
     <div className="py-2 border-b border-hairline last:border-0">
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
@@ -135,36 +148,21 @@ function CategoryRow({
           <div className="min-w-0 flex-1">
             <p className="text-body-apple text-ink">{category.name}</p>
             <div className="flex gap-2 mt-0.5 flex-wrap">
-              {category.isRollover && (
-                <span className="text-fine-print text-apple-blue bg-input-editable px-1.5 py-0.5 rounded-sm">Rollover</span>
-              )}
-              {category.isBuffer && (
-                <span className="text-fine-print text-kpi-green-text bg-kpi-green px-1.5 py-0.5 rounded-sm">Buffer</span>
-              )}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <div className="flex items-center gap-1">
-            <AppleFormattedInput
-              prefix="$"
-              className="text-caption"
-              value={value}
-              onChange={setValue}
-              onBlur={async () => {
-                if (value !== category.monthlyTarget) {
-                  await onUpdate(category.id, { monthlyTarget: value })
-                  triggerSaved()
-                }
-              }}
-            />
-            <span className="text-caption text-ink-48">/mo</span>
+            <span className="text-caption text-ink">{fmt(category.monthlyTarget)}/mo</span>
             {saved && (
               <span className="text-fine-print text-kpi-green-text bg-kpi-green px-1.5 py-0.5 rounded-sm">
                 Saved
               </span>
             )}
           </div>
+          <AppleButton size="sm" variant="ghost" onClick={() => setEditing(true)}>
+            Edit
+          </AppleButton>
           <AppleButton size="sm" variant="ghost" onClick={() => setConfirmOpen(true)} className="text-status-red hover:text-status-red">
             Remove
           </AppleButton>
@@ -180,6 +178,125 @@ function CategoryRow({
         onConfirm={handleConfirmRemove}
         onCancel={() => setConfirmOpen(false)}
       />
+    </div>
+  )
+}
+
+function EditCategoryRow({
+  category,
+  categories,
+  onSave,
+  onCancel,
+}: {
+  category: BudgetCategory
+  categories: BudgetCategory[]
+  onSave: (patch: Partial<BudgetCategory>) => Promise<void>
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(category.name)
+  const [monthlyTarget, setMonthlyTarget] = useState(category.monthlyTarget)
+  const [color, setColor] = useState(category.color)
+  const [groupSelection, setGroupSelection] = useState(category.group ?? '')
+  const [customGroup, setCustomGroup] = useState('')
+  const [isRollover, setIsRollover] = useState(category.isRollover)
+  const [isBuffer, setIsBuffer] = useState(category.isBuffer)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const groupOptions = getGroupOptions(categories)
+
+  const handleSave = async () => {
+    if (!name.trim()) {
+      setError('Name is required')
+      return
+    }
+    if (groupSelection === NEW_GROUP_VALUE && !customGroup.trim()) {
+      setError('Enter a group name or choose None')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    const group =
+      groupSelection === NEW_GROUP_VALUE
+        ? customGroup.trim() || null
+        : groupSelection.trim() || null
+    await onSave({ name: name.trim(), monthlyTarget, color, group, isRollover, isBuffer })
+    setSaving(false)
+  }
+
+  return (
+    <div className="my-2 p-3 bg-canvas-parchment rounded-md space-y-3 border-b border-hairline last:border-0">
+      <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div className="flex-1 min-w-0">
+          <AppleInput label="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </div>
+        <div className="flex-shrink-0">
+          <AppleFormattedInput prefix="$" value={monthlyTarget} onChange={setMonthlyTarget} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <AppleSelect
+            label="Group (optional)"
+            value={groupSelection}
+            onChange={(e) => setGroupSelection(e.target.value)}
+          >
+            <option value="">None</option>
+            {groupOptions.map((g) => (
+              <option key={g} value={g}>{g}</option>
+            ))}
+            <option value={NEW_GROUP_VALUE}>New group…</option>
+          </AppleSelect>
+        </div>
+      </div>
+      {groupSelection === NEW_GROUP_VALUE && (
+        <AppleInput
+          label="New group name"
+          value={customGroup}
+          onChange={(e) => setCustomGroup(e.target.value)}
+          hint="e.g. Housing, Subscriptions"
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <div>
+          <p className="text-fine-print text-ink-48 mb-1">Color</p>
+          <div className="flex gap-2">
+            {COLOR_PRESETS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setColor(c)}
+                className="w-5 h-5 rounded-full border-2 transition-all"
+                style={{
+                  backgroundColor: c,
+                  borderColor: color === c ? 'var(--color-ink)' : 'transparent',
+                }}
+              />
+            ))}
+          </div>
+        </div>
+        <label className="flex items-center gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={isRollover}
+            onChange={(e) => setIsRollover(e.target.checked)}
+            className="rounded"
+          />
+          <span className="text-caption text-ink">Rollover</span>
+        </label>
+        <label className="flex items-center gap-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={isBuffer}
+            onChange={(e) => setIsBuffer(e.target.checked)}
+            className="rounded"
+          />
+          <span className="text-caption text-ink">Buffer</span>
+        </label>
+      </div>
+      {error && <p className="text-fine-print text-status-red">{error}</p>}
+      <div className="flex gap-2">
+        <AppleButton size="sm" onClick={handleSave} loading={saving}>Save</AppleButton>
+        <AppleButton size="sm" variant="ghost" onClick={onCancel}>Cancel</AppleButton>
+      </div>
     </div>
   )
 }
