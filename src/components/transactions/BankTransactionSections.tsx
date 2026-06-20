@@ -312,11 +312,6 @@ function TransactionRow({
                   pending
                 </span>
               )}
-              {tx.isUserOverridden && (
-                <span className="text-fine-print text-apple-blue bg-apple-blue/10 px-1.5 py-0.5 rounded-sm">
-                  overridden
-                </span>
-              )}
               {tx.tags?.map((tag) => (
                 <span key={tag} className="text-fine-print text-ink-48 bg-divider px-1.5 py-0.5 rounded-sm">
                   {tag}
