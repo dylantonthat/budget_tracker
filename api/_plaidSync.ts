@@ -149,6 +149,12 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
     return { imported: 0 }
   }
 
+  const [categoryLookup, ruleMap, subscriptionCategoryIds] = await Promise.all([
+    buildCategoryLookup(),
+    buildRuleMap(),
+    buildSubscriptionCategoryIds(),
+  ])
+
   if (resetCursor) {
     await prisma.plaidItem.update({ where: { itemId }, data: { syncCursor: null } })
 
@@ -165,13 +171,14 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
         },
       })
     }
-  }
 
-  const [categoryLookup, ruleMap, subscriptionCategoryIds] = await Promise.all([
-    buildCategoryLookup(),
-    buildRuleMap(),
-    buildSubscriptionCategoryIds(),
-  ])
+    // Remove previously imported subscription transactions — these are already counted in needs via monthlyTarget
+    await prisma.transaction.deleteMany({
+      where: {
+        splits: { some: { categoryId: { in: [...subscriptionCategoryIds] } } },
+      },
+    })
+  }
   const institution = plaidItem.institution
 
   let cursor: string | undefined = resetCursor ? undefined : (plaidItem.syncCursor ?? undefined)
