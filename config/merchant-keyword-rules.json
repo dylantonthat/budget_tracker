@@ -1,0 +1,6 @@
+{
+  "rules": [
+    { "keyword": "lyft", "category": "Transport" },
+    { "keyword": "lime", "category": "Transport" }
+  ]
+}

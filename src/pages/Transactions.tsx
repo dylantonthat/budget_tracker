@@ -24,6 +24,8 @@ export default function Transactions() {
   })
   const [reviewOpen, setReviewOpen] = useState(true)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
+  const [selectedBank, setSelectedBank] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
 
   const { year, month } = viewDate
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
@@ -42,10 +44,26 @@ export default function Transactions() {
   const refundMatches = matchRefunds(transactions)
   const expenseTransactions = transactions.filter((t) => t.totalAmount > 0)
 
+  const categoryMap = new Map(categories.map((c) => [c.id, c]))
+
   const allTags = [...new Set(expenseTransactions.flatMap((t) => t.tags ?? []))].sort()
-  const filteredTransactions = selectedTag
+  const tagFiltered = selectedTag
     ? expenseTransactions.filter((t) => t.tags?.includes(selectedTag))
     : expenseTransactions
+
+  const allCategoryIds = [...new Set(tagFiltered.flatMap((t) => t.splits.map((s) => s.categoryId)))]
+  const availableCategories = allCategoryIds
+    .map((id) => categoryMap.get(id))
+    .filter((c): c is NonNullable<typeof c> => c !== undefined && !c.isBuffer)
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  const typeFiltered = selectedCategory
+    ? tagFiltered.filter((t) => t.splits.some((s) => s.categoryId === selectedCategory))
+    : tagFiltered
+
+  const summaryTransactions = selectedBank
+    ? typeFiltered.filter((t) => (t.plaidInstitution ?? 'Other') === selectedBank)
+    : typeFiltered
 
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
     await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
@@ -172,7 +190,7 @@ export default function Transactions() {
 
       <FadeInView>
         <SpendingSummary
-          transactions={filteredTransactions}
+          transactions={summaryTransactions}
           categories={categories}
           loading={loading}
           refundMatches={refundMatches}
@@ -181,12 +199,17 @@ export default function Transactions() {
 
       <FadeInView>
         <BankTransactionSections
-          transactions={filteredTransactions}
+          transactions={typeFiltered}
           categories={categories}
           loading={loading}
           onDelete={remove}
           onUpdate={update}
           refundMatches={refundMatches}
+          selectedBank={selectedBank}
+          onBankChange={setSelectedBank}
+          availableCategories={availableCategories}
+          selectedCategory={selectedCategory}
+          onCategoryChange={setSelectedCategory}
         />
       </FadeInView>
 

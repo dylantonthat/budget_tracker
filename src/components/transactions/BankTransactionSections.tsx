@@ -12,6 +12,11 @@ interface Props {
   onDelete?: (id: string) => void
   onUpdate?: (id: string, data: Partial<Transaction> & { splits?: Array<{ categoryId: string; amount: number }> }) => Promise<void>
   refundMatches?: Map<string, Transaction>
+  selectedBank: string | null
+  onBankChange: (bank: string | null) => void
+  availableCategories: BudgetCategory[]
+  selectedCategory: string | null
+  onCategoryChange: (id: string | null) => void
 }
 
 const fmt = (n: number) =>
@@ -26,10 +31,14 @@ export default function BankTransactionSections({
   onDelete,
   onUpdate,
   refundMatches,
+  selectedBank: selected,
+  onBankChange,
+  availableCategories,
+  selectedCategory,
+  onCategoryChange,
 }: Props) {
   const [items, setItems] = useState<PlaidItem[]>([])
   const [itemsLoading, setItemsLoading] = useState(true)
-  const [selected, setSelected] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/plaid/manage')
@@ -86,7 +95,7 @@ export default function BankTransactionSections({
       {/* Institution filter tabs */}
       <div className="flex items-center gap-2 flex-wrap">
         <button
-          onClick={() => setSelected(null)}
+          onClick={() => onBankChange(null)}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
             selected === null
               ? 'bg-ink text-white'
@@ -98,7 +107,7 @@ export default function BankTransactionSections({
         {uniqueInstitutions.map((inst) => (
           <button
             key={inst}
-            onClick={() => setSelected(inst === selected ? null : inst)}
+            onClick={() => onBankChange(inst === selected ? null : inst)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
               selected === inst
                 ? 'bg-ink text-white'
@@ -110,6 +119,35 @@ export default function BankTransactionSections({
           </button>
         ))}
       </div>
+
+      {/* Category filter chips */}
+      {availableCategories.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => onCategoryChange(null)}
+            className={`px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
+              selectedCategory === null
+                ? 'bg-ink text-white'
+                : 'bg-divider text-ink-48 hover:text-ink'
+            }`}
+          >
+            All
+          </button>
+          {availableCategories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => onCategoryChange(selectedCategory === cat.id ? null : cat.id)}
+              className={`px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
+                selectedCategory === cat.id
+                  ? 'bg-ink text-white'
+                  : 'bg-divider text-ink-48 hover:text-ink'
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Transaction sections */}
       {selected ? (

@@ -1,7 +1,21 @@
 import type { Transaction as PlaidTransaction } from 'plaid'
 import { PlaidApi, PlaidEnvironments, Configuration } from 'plaid'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { prisma } from './_db.js'
 import { resolveBudgetCategoryName } from './_plaidCategoryMap.js'
+
+const merchantKeywordRules: { rules: { keyword: string; category: string }[] } = JSON.parse(
+  readFileSync(join(process.cwd(), 'config', 'merchant-keyword-rules.json'), 'utf-8'),
+)
+
+export function findCategoryByKeyword(merchant: string, categoryLookup: Map<string, string>): string | undefined {
+  const lower = merchant.toLowerCase()
+  for (const rule of merchantKeywordRules.rules) {
+    if (lower.includes(rule.keyword)) return categoryLookup.get(rule.category)
+  }
+  return undefined
+}
 
 const plaidEnvKey = process.env.PLAID_ENV as keyof typeof PlaidEnvironments
 if (!plaidEnvKey || !(plaidEnvKey in PlaidEnvironments)) {
@@ -94,9 +108,10 @@ async function upsertPlaidTransaction(
     return
   }
 
-  // Resolve category: user rule > default Plaid mapping
+  // Resolve category: user rule > keyword rule > Plaid mapping > Buffer
   const categoryId =
     ruleMap.get(merchant) ??
+    findCategoryByKeyword(merchant, categoryLookup) ??
     categoryLookup.get(resolveBudgetCategoryName(primary, detailed)) ??
     categoryLookup.get('Buffer')
 

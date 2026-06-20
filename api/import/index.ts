@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
+import { findCategoryByKeyword } from '../_plaidSync.js'
 
 export const config = {
   api: {
@@ -296,7 +297,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   let imported = 0
   for (const row of toImport) {
-    const categoryId = ruleMap.get(row.merchant) ?? bufferCategoryId
+    const categoryId = ruleMap.get(row.merchant) ?? findCategoryByKeyword(row.merchant, categoryMap) ?? bufferCategoryId
     if (!categoryId) continue
 
     await prisma.transaction.create({
