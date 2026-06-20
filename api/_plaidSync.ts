@@ -78,6 +78,19 @@ function extractMerchantHint(rawName: string): string {
   return rawName.split(/[\s*]+/)[0].toLowerCase()
 }
 
+export async function deleteEPaymentTransactions(): Promise<number> {
+  const result = await prisma.transaction.deleteMany({
+    where: {
+      isUserOverridden: false,
+      OR: [
+        { merchant: { contains: 'epayment', mode: 'insensitive' } },
+        { merchant: { contains: 'e-payment', mode: 'insensitive' } },
+      ],
+    },
+  })
+  return result.count
+}
+
 export async function deleteSubscriptionTransactions(): Promise<number> {
   const subscriptionCategoryIds = await buildSubscriptionCategoryIds()
   if (subscriptionCategoryIds.size === 0) return 0
@@ -319,6 +332,7 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
   await Promise.all([
     deduplicateApplePayTransactions(),
     deleteSubscriptionTransactions(),
+    deleteEPaymentTransactions(),
   ])
 
   return { imported: added }
