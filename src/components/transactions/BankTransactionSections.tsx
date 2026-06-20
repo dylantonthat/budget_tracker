@@ -10,7 +10,7 @@ interface Props {
   categories: BudgetCategory[]
   loading: boolean
   onDelete?: (id: string) => void
-  onUpdate?: (id: string, data: Partial<Transaction> & { splits?: Array<{ categoryId: string; amount: number }> }) => Promise<void>
+  onUpdate?: (id: string, data: Partial<Transaction> & { splits?: Array<{ categoryId: string; amount: number }> }) => Promise<unknown>
   refundMatches?: Map<string, Transaction>
   availableCategories: BudgetCategory[]
   selectedCategory: string | null
@@ -248,7 +248,7 @@ function TransactionRow({
   categories: BudgetCategory[]
   categoryMap: Map<string, BudgetCategory>
   onDelete?: (id: string) => void
-  onUpdate?: (id: string, data: Partial<Transaction> & { splits?: SplitRow[] }) => Promise<void>
+  onUpdate?: (id: string, data: Partial<Transaction> & { splits?: SplitRow[] }) => Promise<unknown>
   refund?: Transaction
 }) {
   const [expanded, setExpanded] = useState(false)
