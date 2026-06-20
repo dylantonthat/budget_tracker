@@ -3,7 +3,7 @@ import type { AccountBase } from 'plaid'
 import { Products, CountryCode } from 'plaid'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
-import { shouldThrottleSync, syncAllTransactionItems, syncPlaidItemTransactions, applyKeywordRulesToExistingTransactions, plaidClient } from '../_plaidSync.js'
+import { shouldThrottleSync, syncAllTransactionItems, syncPlaidItemTransactions, applyKeywordRulesToExistingTransactions, deduplicateApplePayTransactions, plaidClient } from '../_plaidSync.js'
 
 // ── Sync helpers ────────────────────────────────────────────────────────────
 
@@ -65,6 +65,16 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
     } catch (err) {
       console.error('Plaid sync-all error:', err)
       return res.status(500).json({ error: 'Sync failed' })
+    }
+  }
+
+  if (type === 'deduplicate') {
+    try {
+      const removed = await deduplicateApplePayTransactions()
+      return res.status(200).json({ removed })
+    } catch (err) {
+      console.error('Plaid deduplicate error:', err)
+      return res.status(500).json({ error: 'Deduplication failed' })
     }
   }
 

@@ -27,16 +27,18 @@ export default function ReviewQueue({ pending, categories, onApprove, onDismiss 
       <p className="text-caption text-ink-48 mb-2">
         {pending.length} imported transaction{pending.length !== 1 ? 's' : ''} need category assignment
       </p>
-      {pending.map((tx) => (
-        <ReviewItem
-          key={tx.id}
-          tx={tx}
-          categories={categories}
-          onApprove={onApprove}
-          onDismiss={onDismiss}
-          fmt={fmt}
-        />
-      ))}
+      <div className="overflow-y-auto max-h-[800px] scrollbar-hide space-y-3">
+        {pending.map((tx) => (
+          <ReviewItem
+            key={tx.id}
+            tx={tx}
+            categories={categories}
+            onApprove={onApprove}
+            onDismiss={onDismiss}
+            fmt={fmt}
+          />
+        ))}
+      </div>
     </div>
   )
 }

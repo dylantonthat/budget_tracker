@@ -135,7 +135,7 @@ export default function BankTransactionSections({
           {filteredTxs.length === 0 ? (
             <p className="text-caption text-ink-48 py-2">No spending this month</p>
           ) : (
-            <div className="divide-y divide-hairline">
+            <div className="overflow-y-auto max-h-[600px] scrollbar-hide divide-y divide-hairline">
               {filteredTxs.map((tx) => (
                 <TransactionRow
                   key={tx.id}
@@ -172,7 +172,7 @@ export default function BankTransactionSections({
                 {bankTxs.length === 0 ? (
                   <p className="text-caption text-ink-48 py-2">No spending this month</p>
                 ) : (
-                  <div className="divide-y divide-hairline">
+                  <div className="overflow-y-auto max-h-[600px] scrollbar-hide divide-y divide-hairline">
                     {bankTxs.map((tx) => (
                       <TransactionRow
                         key={tx.id}

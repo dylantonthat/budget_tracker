@@ -64,6 +64,65 @@ function plaidCategories(tx: PlaidTransaction) {
   }
 }
 
+// Matches raw Apple Pay / virtual card merchant strings that banks post alongside the clean merchant charge.
+// Patterns seen: "LYFT *STANDARD 06-09 ... CAAPPLE PAY ENDING IN 7608", "UBER* TRIP ... APPLE PAY ENDING IN ..."
+function isApplePayRawName(name: string): boolean {
+  const upper = name.toUpperCase()
+  return upper.includes('APPLE PAY') || /ENDING IN \d{4}/.test(upper)
+}
+
+// Pull the leading merchant token out of a raw Apple Pay name so we can fuzzy-match it
+// against the clean merchant that Plaid already stored.
+// "LYFT *STANDARD 06-09 8552800278 CAAPPLE PAY ENDING IN 7608" → "lyft"
+function extractMerchantHint(rawName: string): string {
+  return rawName.split(/[\s*]+/)[0].toLowerCase()
+}
+
+// After a sync batch, remove Apple Pay shadow transactions that duplicate an already-stored
+// clean merchant transaction (same amount, same ±1 day window, matching merchant prefix).
+// Never removes user-overridden transactions.
+export async function deduplicateApplePayTransactions(): Promise<number> {
+  const candidates = await prisma.transaction.findMany({
+    where: { isUserOverridden: false },
+    select: { id: true, merchant: true, totalAmount: true, date: true },
+  })
+
+  const applePayRows = candidates.filter((t) => isApplePayRawName(t.merchant))
+  if (applePayRows.length === 0) return 0
+
+  const idsToDelete: string[] = []
+
+  for (const row of applePayRows) {
+    const hint = extractMerchantHint(row.merchant)
+    if (!hint) continue
+
+    const windowStart = new Date(row.date)
+    windowStart.setDate(windowStart.getDate() - 1)
+    const windowEnd = new Date(row.date)
+    windowEnd.setDate(windowEnd.getDate() + 1)
+
+    const cleanMatch = await prisma.transaction.findFirst({
+      where: {
+        id: { not: row.id },
+        totalAmount: row.totalAmount,
+        date: { gte: windowStart, lte: windowEnd },
+        merchant: { contains: hint, mode: 'insensitive' },
+      },
+      select: { id: true, merchant: true },
+    })
+
+    if (cleanMatch && !isApplePayRawName(cleanMatch.merchant)) {
+      idsToDelete.push(row.id)
+    }
+  }
+
+  if (idsToDelete.length > 0) {
+    await prisma.transaction.deleteMany({ where: { id: { in: idsToDelete } } })
+  }
+
+  return idsToDelete.length
+}
+
 function shouldSkipTransaction(tx: PlaidTransaction, _institution: string): boolean {
   const primary = tx.personal_finance_category?.primary ?? ''
   if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT') return true
@@ -247,6 +306,8 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
       syncCursor: finalCursor ?? null,
     },
   })
+
+  await deduplicateApplePayTransactions()
 
   return { imported: added }
 }
