@@ -256,7 +256,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   })
   const existingIds = new Set(existing.map((e) => e.plaidTxId))
 
-  const toImport = rows.filter((r) => !existingIds.has(r.importId))
+  const seenIds = new Set<string>()
+  const toImport = rows.filter((r) => {
+    if (existingIds.has(r.importId) || seenIds.has(r.importId)) return false
+    seenIds.add(r.importId)
+    return true
+  })
   const skipped = rows.length - toImport.length
 
   const dates = toImport.map((r) => r.date.getTime())
