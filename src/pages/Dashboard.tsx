@@ -99,7 +99,6 @@ export default function Dashboard() {
               netMonthlyBase={netMonthlyBase}
               needsTotal={needsTotal}
               financialTotal={financialTotal}
-              lifestyleSpent={lifestyleSpent}
               allSpent={totalSpent}
               loading={loading && !hasData}
               monthLabel={now.toLocaleString('default', { month: 'long', year: 'numeric' })}

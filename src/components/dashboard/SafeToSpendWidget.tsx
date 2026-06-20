@@ -4,7 +4,6 @@ interface Props {
   netMonthlyBase: number
   needsTotal: number
   financialTotal: number
-  lifestyleSpent: number
   allSpent: number
   loading?: boolean
   className?: string
@@ -19,7 +18,6 @@ export default function SafeToSpendWidget({
   netMonthlyBase,
   needsTotal,
   financialTotal,
-  lifestyleSpent,
   allSpent,
   loading = false,
   className = '',
@@ -43,7 +41,7 @@ export default function SafeToSpendWidget({
     )
   }
 
-  const amount = calcSafeToSpend(netMonthlyBase, needsTotal, financialTotal, lifestyleSpent)
+  const amount = calcSafeToSpend(netMonthlyBase, needsTotal, financialTotal, allSpent)
   const isPositive = amount >= 0
 
   const fmt = (n: number) =>
@@ -85,7 +83,7 @@ export default function SafeToSpendWidget({
             <p className="text-fine-print text-muted mb-1.5">Savings Rate</p>
             {(() => {
               const rate = netMonthlyBase > 0
-                ? ((netMonthlyBase - needsTotal - financialTotal - Math.max(lifestyleSpent, 0)) / netMonthlyBase) * 100
+                ? ((netMonthlyBase - needsTotal - financialTotal - Math.max(allSpent, 0)) / netMonthlyBase) * 100
                 : 0
               const color = rate >= 20 ? 'text-status-green' : rate >= 10 ? 'text-status-yellow' : 'text-status-red'
               return <p className={`text-body-strong font-semibold ${color}`}>{rate.toFixed(0)}%</p>
