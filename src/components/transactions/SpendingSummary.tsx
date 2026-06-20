@@ -1,5 +1,4 @@
 import AppleCard from '@/components/ui/AppleCard'
-import InstitutionLogo from '@/components/ui/InstitutionLogo'
 import type { Transaction, BudgetCategory } from '@/types'
 
 interface Props {
@@ -7,33 +6,28 @@ interface Props {
   categories: BudgetCategory[]
   loading: boolean
   refundMatches?: Map<string, Transaction>
-  selectedBank: string | null
-  onBankChange: (bank: string | null) => void
 }
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 
-export default function SpendingSummary({ transactions, categories, loading, refundMatches, selectedBank, onBankChange }: Props) {
+export default function SpendingSummary({ transactions, categories, loading, refundMatches }: Props) {
   const bufferCategory = categories.find((c) => c.isBuffer)
   const bufferId = bufferCategory?.id
+  const transferCategoryId = categories.find((c) => c.name === 'Transfer')?.id
 
-  const allSpendingTxs = transactions.filter((t) => t.totalAmount > 0)
-  const spendingTxs = selectedBank
-    ? allSpendingTxs.filter((t) => (t.plaidInstitution ?? 'Other') === selectedBank)
-    : allSpendingTxs
+  const spendingTxs = transactions.filter((t) => t.totalAmount > 0)
 
   const totalSpent = spendingTxs.reduce((sum, t) => sum + t.totalAmount, 0)
   const totalRefunded = refundMatches
     ? Array.from(refundMatches.values()).reduce((sum, t) => sum + Math.abs(t.totalAmount), 0)
     : 0
-  const netSpent = totalSpent - totalRefunded
-
-  const byInstitution = allSpendingTxs.reduce<Record<string, number>>((acc, t) => {
-    const key = t.plaidInstitution ?? 'Manual'
-    acc[key] = (acc[key] ?? 0) + t.totalAmount
-    return acc
-  }, {})
+  const totalTransferReceived = transferCategoryId
+    ? transactions
+        .filter((t) => t.totalAmount < 0 && t.splits.some((s) => s.categoryId === transferCategoryId))
+        .reduce((sum, t) => sum + Math.abs(t.totalAmount), 0)
+    : 0
+  const netSpent = totalSpent - totalRefunded - totalTransferReceived
 
   const uncategorizedCount = spendingTxs.filter((t) => {
     if (t.splits.length === 0) return true
@@ -63,6 +57,9 @@ export default function SpendingSummary({ transactions, categories, loading, ref
           {totalRefunded > 0 && (
             <p className="text-fine-print text-kpi-green-text mt-0.5">{fmt(totalRefunded)} refunded</p>
           )}
+          {totalTransferReceived > 0 && (
+            <p className="text-fine-print text-kpi-green-text mt-0.5">{fmt(totalTransferReceived)} received back</p>
+          )}
         </div>
         <div className="flex-1 min-w-[120px] rounded-lg bg-input-editable/40 p-4 text-center">
           <svg className="mx-auto mb-2 text-ink-48" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -83,32 +80,6 @@ export default function SpendingSummary({ transactions, categories, loading, ref
         </div>
       </div>
 
-      {Object.keys(byInstitution).length > 0 && (
-        <div className="flex flex-wrap gap-2 justify-center">
-          <button
-            onClick={() => onBankChange(null)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
-              selectedBank === null ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1' : 'bg-divider text-ink-48 hover:text-ink'
-            }`}
-          >
-            All
-          </button>
-          {Object.entries(byInstitution)
-            .sort(([, a], [, b]) => b - a)
-            .map(([institution, amount]) => (
-              <button
-                key={institution}
-                onClick={() => onBankChange(selectedBank === institution ? null : institution)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
-                  selectedBank === institution ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1' : 'bg-divider text-ink-48 hover:text-ink'
-                }`}
-              >
-                <InstitutionLogo institution={institution} size="sm" />
-                {institution} · {fmt(amount)}
-              </button>
-            ))}
-        </div>
-      )}
     </AppleCard>
   )
 }

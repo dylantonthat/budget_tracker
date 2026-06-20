@@ -12,7 +12,6 @@ interface Props {
   onDelete?: (id: string) => void
   onUpdate?: (id: string, data: Partial<Transaction> & { splits?: Array<{ categoryId: string; amount: number }> }) => Promise<void>
   refundMatches?: Map<string, Transaction>
-  selectedBank: string | null
   availableCategories: BudgetCategory[]
   selectedCategory: string | null
   onCategoryChange: (id: string | null) => void
@@ -30,13 +29,13 @@ export default function BankTransactionSections({
   onDelete,
   onUpdate,
   refundMatches,
-  selectedBank: selected,
   availableCategories,
   selectedCategory,
   onCategoryChange,
 }: Props) {
   const [items, setItems] = useState<PlaidItem[]>([])
   const [itemsLoading, setItemsLoading] = useState(true)
+  const [selectedBank, setSelectedBank] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/plaid/manage')
@@ -56,12 +55,21 @@ export default function BankTransactionSections({
     return acc
   }, {})
 
+  // Sort institutions by monthly spend descending
   const connectedInstitutions = items.map((i) => i.institution)
-  const allInstitutions = [
-    ...connectedInstitutions,
+  const sortedInstitutions = [
+    ...connectedInstitutions.filter((k) => !byInstitution[k]),
     ...Object.keys(byInstitution).filter((k) => !connectedInstitutions.includes(k)),
   ]
-  const uniqueInstitutions = [...new Set(allInstitutions)]
+    .map((k) => ({ institution: k, total: 0 }))
+    .concat(
+      Object.entries(byInstitution).map(([k, txs]) => ({
+        institution: k,
+        total: txs.filter((t) => t.totalAmount > 0).reduce((s, t) => s + t.totalAmount, 0),
+      }))
+    )
+    .filter((v, i, arr) => arr.findIndex((x) => x.institution === v.institution) === i)
+    .sort((a, b) => b.total - a.total)
 
   if (loading || itemsLoading) {
     return (
@@ -85,8 +93,7 @@ export default function BankTransactionSections({
     )
   }
 
-  const filteredTxs = selected ? (byInstitution[selected] ?? []) : transactions
-  const institutionsToRender = selected ? [selected] : uniqueInstitutions
+  const filteredTxs = selectedBank ? (byInstitution[selectedBank] ?? []) : transactions
 
   return (
     <div className="space-y-4">
@@ -119,78 +126,107 @@ export default function BankTransactionSections({
         </div>
       )}
 
-      {/* Transaction sections */}
-      {selected ? (
-        // Single institution — flat list
-        <AppleCard>
-          <div className="flex items-center gap-3 mb-4">
-            <InstitutionLogo institution={selected} size="md" />
-            <div>
-              <h3 className="text-tagline text-ink font-semibold">{selected}</h3>
-              <p className="text-fine-print text-ink-48">
-                {fmt(filteredTxs.filter((t) => t.totalAmount > 0).reduce((s, t) => s + t.totalAmount, 0))} this month
-              </p>
-            </div>
+      {/* Single card with bank tabs */}
+      <AppleCard>
+        {/* Bank tab pills — only when multiple institutions */}
+        {sortedInstitutions.length > 1 && (
+          <div className="flex items-center gap-2 flex-wrap mb-5">
+            <button
+              onClick={() => setSelectedBank(null)}
+              className={`px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
+                selectedBank === null
+                  ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
+                  : 'bg-divider text-ink-48 hover:text-ink'
+              }`}
+            >
+              All
+            </button>
+            {sortedInstitutions.map(({ institution, total }) => (
+              <button
+                key={institution}
+                onClick={() => setSelectedBank(selectedBank === institution ? null : institution)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
+                  selectedBank === institution
+                    ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
+                    : 'bg-divider text-ink-48 hover:text-ink'
+                }`}
+              >
+                <InstitutionLogo institution={institution} size="sm" />
+                {institution}
+                {total > 0 && <span className="opacity-70">· {fmt(total)}</span>}
+              </button>
+            ))}
           </div>
-          {filteredTxs.length === 0 ? (
-            <p className="text-caption text-ink-48 py-2">No spending this month</p>
-          ) : (
-            <div className="overflow-y-auto max-h-[565px] scrollbar-apple divide-y divide-hairline">
-              {filteredTxs.map((tx) => (
-                <TransactionRow
-                  key={tx.id}
-                  tx={tx}
-                  categories={categories}
-                  categoryMap={categoryMap}
-                  onDelete={onDelete}
-                  onUpdate={onUpdate}
-                  refund={refundMatches?.get(tx.id)}
-                />
-              ))}
+        )}
+
+        {/* Transaction content */}
+        {selectedBank ? (
+          // Single bank view
+          <>
+            <div className="flex items-center gap-3 mb-4">
+              <InstitutionLogo institution={selectedBank} size="md" />
+              <div>
+                <h3 className="text-tagline text-ink font-semibold">{selectedBank}</h3>
+                <p className="text-fine-print text-ink-48">
+                  {fmt(filteredTxs.filter((t) => t.totalAmount > 0).reduce((s, t) => s + t.totalAmount, 0))} this month
+                </p>
+              </div>
             </div>
-          )}
-        </AppleCard>
-      ) : (
-        // All institutions — grouped sections
-        <div className="space-y-6">
-          {institutionsToRender.map((institution) => {
-            const bankTxs = byInstitution[institution] ?? []
-            const monthTotal = bankTxs
-              .filter((t) => t.totalAmount > 0)
-              .reduce((sum, t) => sum + t.totalAmount, 0)
-
-            return (
-              <AppleCard key={institution}>
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2.5">
-                    <InstitutionLogo institution={institution} size="md" />
-                    <h3 className="text-tagline text-ink font-semibold">{institution}</h3>
+            {filteredTxs.length === 0 ? (
+              <p className="text-caption text-ink-48 py-2">No spending this month</p>
+            ) : (
+              <div className="overflow-y-auto max-h-[565px] scrollbar-apple divide-y divide-hairline">
+                {filteredTxs.map((tx) => (
+                  <TransactionRow
+                    key={tx.id}
+                    tx={tx}
+                    categories={categories}
+                    categoryMap={categoryMap}
+                    onDelete={onDelete}
+                    onUpdate={onUpdate}
+                    refund={refundMatches?.get(tx.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          // All banks view — grouped by institution, sorted by spend
+          <div className="overflow-y-auto max-h-[565px] scrollbar-apple divide-y divide-hairline">
+            {sortedInstitutions.map(({ institution, total }, idx) => {
+              const bankTxs = byInstitution[institution] ?? []
+              return (
+                <div key={institution} className={idx > 0 ? 'pt-6' : ''}>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2.5">
+                      <InstitutionLogo institution={institution} size="md" />
+                      <h3 className="text-tagline text-ink font-semibold">{institution}</h3>
+                    </div>
+                    {total > 0 && <p className="text-caption text-ink-48">{fmt(total)}</p>}
                   </div>
-                  <p className="text-caption text-ink-48">{fmt(monthTotal)}</p>
+                  {bankTxs.length === 0 ? (
+                    <p className="text-caption text-ink-48 py-2 mb-2">No spending this month</p>
+                  ) : (
+                    <div className="divide-y divide-hairline mb-2">
+                      {bankTxs.map((tx) => (
+                        <TransactionRow
+                          key={tx.id}
+                          tx={tx}
+                          categories={categories}
+                          categoryMap={categoryMap}
+                          onDelete={onDelete}
+                          onUpdate={onUpdate}
+                          refund={refundMatches?.get(tx.id)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
-
-                {bankTxs.length === 0 ? (
-                  <p className="text-caption text-ink-48 py-2">No spending this month</p>
-                ) : (
-                  <div className="overflow-y-auto max-h-[565px] scrollbar-apple divide-y divide-hairline">
-                    {bankTxs.map((tx) => (
-                      <TransactionRow
-                        key={tx.id}
-                        tx={tx}
-                        categories={categories}
-                        categoryMap={categoryMap}
-                        onDelete={onDelete}
-                        onUpdate={onUpdate}
-                        refund={refundMatches?.get(tx.id)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </AppleCard>
-            )
-          })}
-        </div>
-      )}
+              )
+            })}
+          </div>
+        )}
+      </AppleCard>
     </div>
   )
 }

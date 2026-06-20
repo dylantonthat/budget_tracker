@@ -149,17 +149,24 @@ export async function deduplicateApplePayTransactions(): Promise<number> {
   return idsToDelete.length
 }
 
+function isPeerTransferMerchant(merchant: string): boolean {
+  return (
+    merchant.includes('zelle') ||
+    merchant.includes('venmo') ||
+    merchant.includes('paypal') ||
+    merchant.includes('cash app') ||
+    merchant.includes('cashapp')
+  )
+}
+
 function shouldSkipTransaction(tx: PlaidTransaction, _institution: string): boolean {
   const primary = tx.personal_finance_category?.primary ?? ''
-  if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT') return true
-
-  // Keyword-based fallback for P2P and transfer apps that Plaid may not classify as transfers
   const merchant = (tx.merchant_name || tx.name || '').toLowerCase()
-  if (
-    merchant.includes('cash app') ||
-    merchant.includes('cashapp') ||
-    merchant.includes('venmo')
-  ) return true
+
+  // Let P2P transfers through so they land in their own category
+  if (isPeerTransferMerchant(merchant)) return false
+
+  if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT') return true
 
   // Food delivery subscription fees — baked into budget via monthlyTarget
   if (
@@ -208,11 +215,12 @@ async function upsertPlaidTransaction(
     return
   }
 
-  // Resolve category: user rule > Zelle auto-assign > keyword rule > Plaid mapping > Buffer
+  // Resolve category: user rule > P2P auto-assign > keyword rule > Plaid mapping > Buffer
   const merchantLower = merchant.toLowerCase()
+  const peerCategoryId = isPeerTransferMerchant(merchantLower) ? categoryLookup.get('Transfer') : undefined
   const categoryId =
     ruleMap.get(merchant) ??
-    (merchantLower.includes('zelle') ? categoryLookup.get('Transfer') : undefined) ??
+    peerCategoryId ??
     findCategoryByKeyword(merchant, categoryLookup) ??
     categoryLookup.get(resolveBudgetCategoryName(primary, detailed)) ??
     categoryLookup.get('Buffer')
@@ -275,14 +283,25 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
   if (resetCursor) {
     await prisma.plaidItem.update({ where: { itemId }, data: { syncCursor: null } })
 
-    // Remove previously imported transfers — these are double-counted (credit card payments, savings moves, P2P)
+    // Remove previously imported transfers (credit card payments, savings moves)
+    // but keep P2P transfers (Zelle, Venmo, PayPal, Cash App) — those go to Transfer category
     await prisma.transaction.deleteMany({
       where: {
         plaidInstitution: plaidItem.institution,
+        isUserOverridden: false,
         OR: [
           { plaidCategoryPrimary: 'TRANSFER_IN' },
           { plaidCategoryPrimary: 'TRANSFER_OUT' },
         ],
+        NOT: {
+          OR: [
+            { merchant: { contains: 'zelle', mode: 'insensitive' } },
+            { merchant: { contains: 'venmo', mode: 'insensitive' } },
+            { merchant: { contains: 'paypal', mode: 'insensitive' } },
+            { merchant: { contains: 'cash app', mode: 'insensitive' } },
+            { merchant: { contains: 'cashapp', mode: 'insensitive' } },
+          ],
+        },
       },
     })
 

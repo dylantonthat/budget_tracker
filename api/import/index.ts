@@ -41,16 +41,26 @@ interface ParsedRow {
   importId: string
 }
 
+// Peer-to-peer payment apps — imported with their own category rather than dropped
+function isPeerTransfer(lower: string): boolean {
+  return (
+    lower.includes('zelle') ||
+    lower.includes('venmo') ||
+    lower.includes('paypal') ||
+    lower.includes('cash app') ||
+    lower.includes('cashapp')
+  )
+}
+
 function isTransfer(merchant: string): boolean {
   const lower = merchant.toLowerCase()
+  // Let P2P transfers through so they land in their own category
+  if (isPeerTransfer(lower)) return false
   return (
     lower.includes('online transfer') ||
     lower.startsWith('transfer to ') ||
     lower.startsWith('transfer from ') ||
     lower.includes('wire transfer') ||
-    lower.includes('cash app') ||
-    lower.includes('cashapp') ||
-    lower.includes('venmo') ||
     // Food delivery subscription fees — baked into budget via monthlyTarget
     (lower.includes('subscription') && (lower.includes('doordash') || lower.includes('dashpass') || lower.includes('grubhub') || lower.includes('uber'))) ||
     lower.includes('epayment') ||
@@ -310,8 +320,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   let imported = 0
   for (const row of toImport) {
-    const isZelle = row.merchant.toLowerCase().includes('zelle')
-    const categoryId = ruleMap.get(row.merchant) ?? (isZelle ? categoryMap.get('Transfer') : undefined) ?? findCategoryByKeyword(row.merchant, categoryMap) ?? bufferCategoryId
+    const lower = row.merchant.toLowerCase()
+    const peerCategoryId = isPeerTransfer(lower) ? categoryMap.get('Transfer') : undefined
+    const categoryId = ruleMap.get(row.merchant) ?? peerCategoryId ?? findCategoryByKeyword(row.merchant, categoryMap) ?? bufferCategoryId
     if (!categoryId) continue
     const isKnownCategory = categoryId !== bufferCategoryId
 

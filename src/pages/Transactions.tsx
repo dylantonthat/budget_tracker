@@ -24,7 +24,6 @@ export default function Transactions() {
   })
   const [reviewOpen, setReviewOpen] = useState(true)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
-  const [selectedBank, setSelectedBank] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
 
   const { year, month } = viewDate
@@ -42,7 +41,10 @@ export default function Transactions() {
     year === now.getFullYear() && month === now.getMonth() + 1
 
   const refundMatches = matchRefunds(transactions)
-  const expenseTransactions = transactions.filter((t) => t.totalAmount > 0)
+  const transferCategoryId = categories.find((c) => c.name === 'Transfer')?.id
+  const expenseTransactions = transactions.filter(
+    (t) => t.totalAmount > 0 || (transferCategoryId && t.splits.some((s) => s.categoryId === transferCategoryId))
+  )
 
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
 
@@ -190,8 +192,6 @@ export default function Transactions() {
           categories={categories}
           loading={loading}
           refundMatches={refundMatches}
-          selectedBank={selectedBank}
-          onBankChange={setSelectedBank}
         />
       </FadeInView>
 
@@ -203,7 +203,6 @@ export default function Transactions() {
           onDelete={remove}
           onUpdate={update}
           refundMatches={refundMatches}
-          selectedBank={selectedBank}
           availableCategories={availableCategories}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
