@@ -240,6 +240,36 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
   return { imported: added }
 }
 
+export async function applyKeywordRulesToExistingTransactions(): Promise<number> {
+  const categories = await prisma.budgetCategory.findMany({ select: { id: true, name: true } })
+  const categoryLookup = new Map(categories.map((c) => [c.name, c.id]))
+
+  const unreviewed = await prisma.transaction.findMany({
+    where: { reviewed: false, isUserOverridden: false },
+    select: { id: true, merchant: true, totalAmount: true },
+  })
+
+  let updated = 0
+  for (const tx of unreviewed) {
+    const categoryId = findCategoryByKeyword(tx.merchant, categoryLookup)
+    if (!categoryId) continue
+
+    await prisma.transaction.update({
+      where: { id: tx.id },
+      data: {
+        reviewed: true,
+        splits: {
+          deleteMany: {},
+          create: [{ categoryId, amount: tx.totalAmount }],
+        },
+      },
+    })
+    updated++
+  }
+
+  return updated
+}
+
 export async function syncAllTransactionItems(resetCursor = false): Promise<{ synced: number; imported: number }> {
   const items = await prisma.plaidItem.findMany({
     where: { product: 'transactions' },
@@ -250,6 +280,8 @@ export async function syncAllTransactionItems(resetCursor = false): Promise<{ sy
     const result = await syncPlaidItemTransactions(item.itemId, resetCursor)
     imported += result.imported
   }
+
+  await applyKeywordRulesToExistingTransactions()
 
   return { synced: items.length, imported }
 }

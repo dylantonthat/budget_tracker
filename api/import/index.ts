@@ -299,6 +299,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   for (const row of toImport) {
     const categoryId = ruleMap.get(row.merchant) ?? findCategoryByKeyword(row.merchant, categoryMap) ?? bufferCategoryId
     if (!categoryId) continue
+    const isKnownCategory = categoryId !== bufferCategoryId
 
     await prisma.transaction.create({
       data: {
@@ -310,7 +311,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         notes: '',
         tags: [],
         pending: false,
-        reviewed: false,
+        reviewed: isKnownCategory,
         splits: { create: [{ categoryId, amount: row.amount }] },
       },
     })

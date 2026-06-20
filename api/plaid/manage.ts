@@ -3,7 +3,7 @@ import type { AccountBase } from 'plaid'
 import { Products, CountryCode } from 'plaid'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
-import { shouldThrottleSync, syncAllTransactionItems, syncPlaidItemTransactions, plaidClient } from '../_plaidSync.js'
+import { shouldThrottleSync, syncAllTransactionItems, syncPlaidItemTransactions, applyKeywordRulesToExistingTransactions, plaidClient } from '../_plaidSync.js'
 
 // ── Sync helpers ────────────────────────────────────────────────────────────
 
@@ -55,6 +55,7 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
           return !max || item.lastSynced > max ? item.lastSynced : max
         }, null)
 
+        await applyKeywordRulesToExistingTransactions()
         return res.status(200).json({ synced: 0, imported: 0, skipped: true, lastSynced: latest?.toISOString() ?? null })
       }
 
