@@ -165,7 +165,7 @@ export default function Transactions() {
                 onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
                 className={`px-3 py-1 rounded-full text-caption font-semibold transition-colors ${
                   selectedTag === tag
-                    ? 'bg-ink text-white'
+                    ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
                     : 'bg-divider text-ink-48 hover:text-ink'
                 }`}
               >

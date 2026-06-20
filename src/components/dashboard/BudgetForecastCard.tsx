@@ -67,7 +67,7 @@ export default function BudgetForecastCard({ categories }: Props) {
               key={i}
               onClick={() => setMonthOffset(i)}
               className={`px-2 py-1 rounded-md text-fine-print font-semibold transition-colors ${
-                monthOffset === i ? 'bg-ink text-white' : 'bg-divider text-ink-48 hover:text-ink'
+                monthOffset === i ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1' : 'bg-divider text-ink-48 hover:text-ink'
               }`}
             >
               {label}

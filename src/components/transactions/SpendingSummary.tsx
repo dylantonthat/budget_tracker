@@ -88,7 +88,7 @@ export default function SpendingSummary({ transactions, categories, loading, ref
           <button
             onClick={() => onBankChange(null)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
-              selectedBank === null ? 'bg-ink text-white' : 'bg-divider text-ink-48 hover:text-ink'
+              selectedBank === null ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1' : 'bg-divider text-ink-48 hover:text-ink'
             }`}
           >
             All
@@ -100,7 +100,7 @@ export default function SpendingSummary({ transactions, categories, loading, ref
                 key={institution}
                 onClick={() => onBankChange(selectedBank === institution ? null : institution)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
-                  selectedBank === institution ? 'bg-ink text-white' : 'bg-divider text-ink-48 hover:text-ink'
+                  selectedBank === institution ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1' : 'bg-divider text-ink-48 hover:text-ink'
                 }`}
               >
                 <InstitutionLogo institution={institution} size="sm" />

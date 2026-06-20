@@ -97,7 +97,7 @@ export default function BankTransactionSections({
             onClick={() => onCategoryChange(null)}
             className={`px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
               selectedCategory === null
-                ? 'bg-ink text-white'
+                ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
                 : 'bg-divider text-ink-48 hover:text-ink'
             }`}
           >
@@ -109,7 +109,7 @@ export default function BankTransactionSections({
               onClick={() => onCategoryChange(selectedCategory === cat.id ? null : cat.id)}
               className={`px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
                 selectedCategory === cat.id
-                  ? 'bg-ink text-white'
+                  ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
                   : 'bg-divider text-ink-48 hover:text-ink'
               }`}
             >
