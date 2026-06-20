@@ -78,6 +78,18 @@ function extractMerchantHint(rawName: string): string {
   return rawName.split(/[\s*]+/)[0].toLowerCase()
 }
 
+export async function deleteSubscriptionTransactions(): Promise<number> {
+  const subscriptionCategoryIds = await buildSubscriptionCategoryIds()
+  if (subscriptionCategoryIds.size === 0) return 0
+
+  const result = await prisma.transaction.deleteMany({
+    where: {
+      splits: { some: { categoryId: { in: [...subscriptionCategoryIds] } } },
+    },
+  })
+  return result.count
+}
+
 // After a sync batch, remove Apple Pay shadow transactions that duplicate an already-stored
 // clean merchant transaction (same amount, same ±1 day window, matching merchant prefix).
 // Never removes user-overridden transactions.
@@ -309,7 +321,10 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
     },
   })
 
-  await deduplicateApplePayTransactions()
+  await Promise.all([
+    deduplicateApplePayTransactions(),
+    deleteSubscriptionTransactions(),
+  ])
 
   return { imported: added }
 }
