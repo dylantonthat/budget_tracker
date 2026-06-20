@@ -63,7 +63,9 @@ function isTransfer(merchant: string): boolean {
     lower.includes('payment-amex') ||
     lower.includes('autopay-discover') ||
     lower.includes('autopay-chase') ||
-    lower.includes('autopay-amex')
+    lower.includes('autopay-amex') ||
+    // Discover's own label for incoming credit card payments
+    lower.includes('internet payment')
   )
 }
 
@@ -244,6 +246,7 @@ function parse(content: string, format: Format): ParsedRow[] {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireAuth(req, res)) return
+
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   const { content, format, institution } = req.body as {
