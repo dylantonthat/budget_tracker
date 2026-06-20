@@ -86,6 +86,9 @@ function parseWellsFargoCSV(content: string): ParsedRow[] {
     const merchant = cols[1]
     if (!merchant) continue
 
+    const merchantLower = merchant.toLowerCase()
+    if (merchantLower.includes('epayment') || merchantLower.includes('e-payment')) continue
+
     const csvAmount = parseFloat(cols[2])
     if (isNaN(csvAmount)) continue
 

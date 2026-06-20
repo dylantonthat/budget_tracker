@@ -143,6 +143,8 @@ function shouldSkipTransaction(tx: PlaidTransaction, _institution: string): bool
      merchant.includes('grubhub') || merchant.includes('uber'))
   ) return true
 
+  if (merchant.includes('epayment') || merchant.includes('e-payment')) return true
+
   return false
 }
 

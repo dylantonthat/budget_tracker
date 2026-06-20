@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import AppleCard from '@/components/ui/AppleCard'
 import AppleButton from '@/components/ui/AppleButton'
 import AppleFormattedInput from '@/components/ui/AppleFormattedInput'
