@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
-import { usePlaidLink } from 'react-plaid-link'
 import AppleButton from '@/components/ui/AppleButton'
 import InstitutionLogo from '@/components/ui/InstitutionLogo'
 import type { PlaidItem } from '@/types'
+import { useCallback, useEffect, useState } from 'react'
+import { usePlaidLink } from 'react-plaid-link'
 
 type BankSlug = 'wells_fargo' | 'chase' | 'amex' | 'discover' | 'fidelity' | 'robinhood'
 
@@ -97,7 +97,7 @@ export default function ConnectedBanksPanel() {
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-5">
         <p className="text-caption text-ink-48">
-          Connect each bank once. Transactions sync automatically when you open the Transactions page.
+          Connect each bank once. Transactions sync automatically when you go to the page.
         </p>
         {allItems.length > 0 && (
           <div className="flex gap-2">
