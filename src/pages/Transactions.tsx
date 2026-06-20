@@ -86,7 +86,7 @@ export default function Transactions() {
 
   const handleConflictYes = async () => {
     if (!conflictPrompt) return
-    await fetch('/api/transactions/bulk-recategorize', {
+    await fetch('/api/transactions?bulk=recategorize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ merchantString: conflictPrompt.merchant, categoryId: conflictPrompt.categoryId }),

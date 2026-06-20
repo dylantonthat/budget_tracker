@@ -35,6 +35,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'POST') {
+    if (req.query.bulk === 'recategorize') {
+      const { merchantString, categoryId } = req.body as { merchantString: string; categoryId: string }
+      if (!merchantString || !categoryId) {
+        return res.status(400).json({ error: 'merchantString and categoryId are required' })
+      }
+      const transactions = await prisma.transaction.findMany({
+        where: { merchant: merchantString },
+        select: { id: true, totalAmount: true },
+      })
+      for (const tx of transactions) {
+        await prisma.transactionSplit.deleteMany({ where: { transactionId: tx.id } })
+        await prisma.transactionSplit.create({
+          data: { transactionId: tx.id, categoryId, amount: tx.totalAmount },
+        })
+        await prisma.transaction.update({
+          where: { id: tx.id },
+          data: { reviewed: true, isUserOverridden: true },
+        })
+      }
+      return res.status(200).json({ updated: transactions.length })
+    }
+
     const { splits, ...txData } = req.body as {
       splits: Array<{ categoryId: string; amount: number }>
     } & Record<string, unknown>

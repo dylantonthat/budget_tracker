@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { Prisma } from '@prisma/client'
 import { requireAuth } from './_auth.js'
 import { prisma } from './_db.js'
+import { getCompensationDefaults } from './_compensation.js'
 
 const BUCKETS = ['needs', 'lifestyle', 'financial'] as const
 const ROLES = ['emergency_fund', 'equity'] as const
@@ -161,6 +162,145 @@ async function handleSavingsAccounts(req: VercelRequest, res: VercelResponse) {
   return res.status(405).json({ error: 'Method not allowed' })
 }
 
+async function handleHoldings(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
+  const [holdings, settings] = await Promise.all([
+    prisma.investmentHolding.findMany({ orderBy: { currentValue: 'desc' } }),
+    prisma.appSettings.findUnique({ where: { id: 'default' }, select: { portfolioTotalGain: true, portfolioCostBasis: true } }),
+  ])
+  return res.status(200).json({
+    holdings,
+    portfolioTotalGain: settings?.portfolioTotalGain ?? null,
+    portfolioCostBasis: settings?.portfolioCostBasis ?? null,
+  })
+}
+
+async function handleRollovers(req: VercelRequest, res: VercelResponse) {
+  if (req.method === 'GET') {
+    const { year, month } = req.query
+    const where: Record<string, unknown> = {}
+    if (year) where.year = parseInt(year as string)
+    if (month) where.month = parseInt(month as string)
+    return res.status(200).json(await prisma.monthlyRollover.findMany({ where }))
+  }
+
+  if (req.method === 'POST') {
+    const { year, month } = req.body as { year: number; month: number }
+    const [categories, transactions, existingRollovers] = await Promise.all([
+      prisma.budgetCategory.findMany({ where: { isRollover: true } }),
+      prisma.transaction.findMany({
+        where: { date: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) }, reviewed: true },
+        include: { splits: true },
+      }),
+      prisma.monthlyRollover.findMany({ where: { year, month: month - 1 } }),
+    ])
+    const results = await Promise.all(
+      categories.map(async (cat) => {
+        const prev = existingRollovers.find((r) => r.categoryId === cat.id)
+        const effectiveBalance = cat.monthlyTarget + (prev?.rolloverAmount ?? 0)
+        const spent = transactions.flatMap((tx) => tx.splits).filter((s) => s.categoryId === cat.id).reduce((sum, s) => sum + s.amount, 0)
+        const rolloverAmount = effectiveBalance - spent
+        return prisma.monthlyRollover.upsert({
+          where: { categoryId_year_month: { categoryId: cat.id, year, month } },
+          update: { rolloverAmount },
+          create: { categoryId: cat.id, year, month, rolloverAmount },
+        })
+      })
+    )
+    return res.status(200).json({ closed: results.length, rollovers: results })
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' })
+}
+
+function serializeIncomeConfig(config: {
+  id: string; year: number; taxJurisdiction: string; filingStatus: string; baseSalary: number
+  k401Contribution: number; effectiveTaxRate: number; bonusDayOne: number; bonusAnniversary: number
+  includeRSU: boolean; rsuAnnualValue: number; rsuCliffMonths: number
+  employmentStartDate: Date | null; birthDate?: Date | null; rsuGrowthRate: number; salaryGrowthRate?: number
+}) {
+  return {
+    ...config,
+    employmentStartDate: config.employmentStartDate ? config.employmentStartDate.toISOString().split('T')[0] : null,
+    birthDate: config.birthDate ? config.birthDate.toISOString().split('T')[0] : null,
+  }
+}
+
+async function handleIncome(req: VercelRequest, res: VercelResponse) {
+  const year = parseInt((req.query.year as string) || String(new Date().getFullYear()))
+
+  if (req.method === 'GET') {
+    const config = await prisma.incomeConfig.findUnique({ where: { year } })
+    if (!config) return res.status(200).json({ id: '', year, ...getCompensationDefaults() })
+    return res.status(200).json(serializeIncomeConfig(config))
+  }
+
+  if (req.method === 'PUT') {
+    const { id: _id, year: _year, employmentStartDate, birthDate, ...rest } = req.body as Record<string, unknown>
+    const payload = {
+      ...rest, year,
+      employmentStartDate: employmentStartDate ? new Date(employmentStartDate as string) : null,
+      birthDate: birthDate ? new Date(birthDate as string) : null,
+    }
+    const config = await prisma.incomeConfig.upsert({ where: { year }, update: payload, create: payload })
+    return res.status(200).json(serializeIncomeConfig(config))
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' })
+}
+
+const balanceInclude = {
+  balances: { include: { account: true }, orderBy: { account: { sortOrder: 'asc' as const } } },
+}
+
+async function handleSavings(req: VercelRequest, res: VercelResponse) {
+  if (req.method === 'GET') {
+    return res.status(200).json(await prisma.savingsSnapshot.findMany({ orderBy: [{ year: 'desc' }, { month: 'desc' }], include: balanceInclude }))
+  }
+
+  if (req.method === 'PUT') {
+    const { year, month, balances, efCapReached } = req.body as {
+      year: number; month: number; efCapReached?: boolean; balances?: Array<{ accountId: string; balance: number }>
+    }
+    const snapshot = await prisma.savingsSnapshot.upsert({
+      where: { year_month: { year, month } },
+      update: { ...(efCapReached !== undefined ? { efCapReached } : {}) },
+      create: { year, month, efCapReached: efCapReached ?? false },
+      include: balanceInclude,
+    })
+    if (balances?.length) {
+      await Promise.all(
+        balances.map(({ accountId, balance }) =>
+          prisma.savingsAccountBalance.upsert({
+            where: { snapshotId_accountId: { snapshotId: snapshot.id, accountId } },
+            update: { balance },
+            create: { snapshotId: snapshot.id, accountId, balance },
+          })
+        )
+      )
+    }
+    const updated = await prisma.savingsSnapshot.findUniqueOrThrow({ where: { id: snapshot.id }, include: balanceInclude })
+    const needs = await prisma.budgetCategory.findMany({ where: { bucket: 'needs' } })
+    const efTarget = needs.reduce((sum, c) => sum + c.monthlyTarget, 0) * 6
+    const efRow = await prisma.savingsAccountBalance.findFirst({ where: { snapshotId: updated.id, account: { role: 'emergency_fund' } } })
+    const efBalance = efRow?.balance ?? 0
+    if (efBalance >= efTarget && !updated.efCapReached) {
+      const ef = await prisma.budgetCategory.findFirst({ where: { name: 'Emergency Fund' } })
+      const brokerage = await prisma.budgetCategory.findFirst({ where: { name: 'Brokerage' } })
+      await Promise.all([
+        ef && prisma.budgetCategory.update({ where: { id: ef.id }, data: { monthlyTarget: 0 } }),
+        brokerage && prisma.budgetCategory.update({ where: { id: brokerage.id }, data: { monthlyTarget: { increment: 500 } } }),
+        prisma.savingsSnapshot.update({ where: { id: updated.id }, data: { efCapReached: true } }),
+      ])
+      const final = await prisma.savingsSnapshot.findUniqueOrThrow({ where: { id: updated.id }, include: balanceInclude })
+      return res.status(200).json({ ...final, milestoneTriggered: true })
+    }
+    return res.status(200).json(updated)
+  }
+
+  return res.status(405).json({ error: 'Method not allowed' })
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireAuth(req, res)) return
 
@@ -168,6 +308,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (entity === 'categories') return handleCategories(req, res)
   if (entity === 'savings-accounts') return handleSavingsAccounts(req, res)
+  if (entity === 'holdings') return handleHoldings(req, res)
+  if (entity === 'rollovers') return handleRollovers(req, res)
+  if (entity === 'income') return handleIncome(req, res)
+  if (entity === 'savings') return handleSavings(req, res)
 
   return res.status(404).json({ error: 'Not found' })
 }
