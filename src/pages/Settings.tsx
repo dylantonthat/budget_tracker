@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import AppleCard from '@/components/ui/AppleCard'
 import CategoryBudgetForm from '@/components/setup/CategoryBudgetForm'
 import IncomeForm from '@/components/setup/IncomeForm'
 import SavingsForm from '@/components/setup/SavingsForm'
 import ConnectedBanksPanel from '@/components/transactions/ConnectedBanksPanel'
 import ImportPanel from '@/components/transactions/ImportPanel'
+import AppleCard from '@/components/ui/AppleCard'
 import { FadeInView } from '@/components/ui/motion'
+import { useState } from 'react'
 
 type Tab = 'income' | 'balances' | 'budget' | 'banks' | 'import'
 

@@ -271,12 +271,6 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
       },
     })
 
-    // Remove previously imported subscription transactions — these are already counted in needs via monthlyTarget
-    await prisma.transaction.deleteMany({
-      where: {
-        splits: { some: { categoryId: { in: [...subscriptionCategoryIds] } } },
-      },
-    })
   }
   const institution = plaidItem.institution
 
