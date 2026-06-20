@@ -54,6 +54,7 @@ function buildRoutes(root: string): RouteEntry[] {
     r('/api/transactions',           'api/transactions/index.ts'),
     r('/api/transactions/:id',       'api/transactions/[id].ts'),
     r('/api/rollovers',              'api/rollovers/index.ts'),
+    r('/api/import',                 'api/import/index.ts'),
     r('/api/plaid/manage',           'api/plaid/manage.ts'),
     r('/api/plaid/sync',             'api/plaid/sync.ts'),
     r('/api/plaid/webhook',          'api/plaid/webhook.ts'),

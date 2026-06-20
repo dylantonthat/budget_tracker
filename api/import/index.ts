@@ -2,6 +2,14 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
 
+export const config = {
+  api: {
+    bodyParser: {
+      sizeLimit: '10mb',
+    },
+  },
+}
+
 // ── CSV line parser (handles quoted fields) ─────────────────────────────────
 
 function parseCSVLine(line: string): string[] {
