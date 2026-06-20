@@ -27,6 +27,14 @@ async function buildCategoryLookup(): Promise<Map<string, string>> {
   return new Map(categories.map((c) => [c.name, c.id]))
 }
 
+async function buildSubscriptionCategoryIds(): Promise<Set<string>> {
+  const categories = await prisma.budgetCategory.findMany({
+    where: { group: 'Subscriptions' },
+    select: { id: true },
+  })
+  return new Set(categories.map((c) => c.id))
+}
+
 async function buildRuleMap(): Promise<Map<string, string>> {
   const rules = await prisma.categoryRule.findMany({
     select: { merchantString: true, targetCategoryId: true },
@@ -56,6 +64,7 @@ async function upsertPlaidTransaction(
   institution: string,
   categoryLookup: Map<string, string>,
   ruleMap: Map<string, string>,
+  subscriptionCategoryIds: Set<string>,
 ) {
   const { primary, detailed } = plaidCategories(tx)
   const merchant = tx.merchant_name || tx.name
@@ -94,6 +103,9 @@ async function upsertPlaidTransaction(
   if (!categoryId) {
     throw new Error(`Budget category not found for mapping: ${merchant}`)
   }
+
+  // Subscriptions are tracked via monthlyTarget in needs — skip importing as transactions
+  if (subscriptionCategoryIds.has(categoryId)) return
 
   await prisma.transaction.upsert({
     where: { plaidTxId: tx.transaction_id },
@@ -155,9 +167,10 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
     }
   }
 
-  const [categoryLookup, ruleMap] = await Promise.all([
+  const [categoryLookup, ruleMap, subscriptionCategoryIds] = await Promise.all([
     buildCategoryLookup(),
     buildRuleMap(),
+    buildSubscriptionCategoryIds(),
   ])
   const institution = plaidItem.institution
 
@@ -176,13 +189,13 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
 
     for (const tx of newTxs) {
       if (shouldSkipTransaction(tx, institution)) continue
-      await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap)
+      await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap, subscriptionCategoryIds)
       added++
     }
 
     for (const tx of modified) {
       if (shouldSkipTransaction(tx, institution)) continue
-      await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap)
+      await upsertPlaidTransaction(tx, institution, categoryLookup, ruleMap, subscriptionCategoryIds)
     }
 
     for (const tx of removed) {
