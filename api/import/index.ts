@@ -48,7 +48,6 @@ function isTransfer(merchant: string): boolean {
     lower.startsWith('transfer to ') ||
     lower.startsWith('transfer from ') ||
     lower.includes('wire transfer') ||
-    lower.includes('zelle') ||
     lower.includes('cash app') ||
     lower.includes('cashapp') ||
     lower.includes('venmo') ||
@@ -314,7 +313,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   let imported = 0
   for (const row of toImport) {
-    const categoryId = ruleMap.get(row.merchant) ?? findCategoryByKeyword(row.merchant, categoryMap) ?? bufferCategoryId
+    const isZelle = row.merchant.toLowerCase().includes('zelle')
+    const categoryId = ruleMap.get(row.merchant) ?? (isZelle ? categoryMap.get('Transfer') : undefined) ?? findCategoryByKeyword(row.merchant, categoryMap) ?? bufferCategoryId
     if (!categoryId) continue
     const isKnownCategory = categoryId !== bufferCategoryId
 

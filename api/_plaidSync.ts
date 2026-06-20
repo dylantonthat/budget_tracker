@@ -142,7 +142,6 @@ function shouldSkipTransaction(tx: PlaidTransaction, _institution: string): bool
   // Keyword-based fallback for P2P and transfer apps that Plaid may not classify as transfers
   const merchant = (tx.merchant_name || tx.name || '').toLowerCase()
   if (
-    merchant.includes('zelle') ||
     merchant.includes('cash app') ||
     merchant.includes('cashapp') ||
     merchant.includes('venmo')
@@ -195,9 +194,11 @@ async function upsertPlaidTransaction(
     return
   }
 
-  // Resolve category: user rule > keyword rule > Plaid mapping > Buffer
+  // Resolve category: user rule > Zelle auto-assign > keyword rule > Plaid mapping > Buffer
+  const merchantLower = merchant.toLowerCase()
   const categoryId =
     ruleMap.get(merchant) ??
+    (merchantLower.includes('zelle') ? categoryLookup.get('Transfer') : undefined) ??
     findCategoryByKeyword(merchant, categoryLookup) ??
     categoryLookup.get(resolveBudgetCategoryName(primary, detailed)) ??
     categoryLookup.get('Buffer')
