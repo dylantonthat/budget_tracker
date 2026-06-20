@@ -2,14 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Theme CSS variables ─────────────────────────────────────────── */
+:root {
+  /* Surfaces */
+  --color-canvas:           255 255 255;
+  --color-canvas-parchment: 245 245 247;
+  --color-surface-pearl:    250 250 252;
+  --color-chip-translucent: 210 210 215;
+
+  /* Text */
+  --color-ink:    29 29 31;
+  --color-ink-80: 51 51 51;
+  --color-ink-48: 122 122 122;
+
+  /* Hairlines */
+  --color-divider:  240 240 240;
+  --color-hairline: 224 224 224;
+
+  /* Form inputs */
+  --color-input-editable:        232 240 254;
+  --color-input-editable-border: 197 216 253;
+
+  /* KPI */
+  --color-kpi-green:      232 245 233;
+  --color-kpi-green-text: 27 94 32;
+
+  /* Shadows */
+  --shadow-hairline: rgba(0, 0, 0, 0.08);
+  --shadow-card:     #e0e0e0;
+}
+
+.dark {
+  /* Surfaces */
+  --color-canvas:           28 28 30;
+  --color-canvas-parchment: 0 0 0;
+  --color-surface-pearl:    28 28 30;
+  --color-chip-translucent: 58 58 60;
+
+  /* Text */
+  --color-ink:    245 245 247;
+  --color-ink-80: 209 209 214;
+  --color-ink-48: 142 142 147;
+
+  /* Hairlines */
+  --color-divider:  44 44 46;
+  --color-hairline: 58 58 60;
+
+  /* Form inputs */
+  --color-input-editable:        17 27 46;
+  --color-input-editable-border: 30 58 110;
+
+  /* KPI */
+  --color-kpi-green:      10 46 10;
+  --color-kpi-green-text: 52 199 89;
+
+  /* Shadows */
+  --shadow-hairline: rgba(255, 255, 255, 0.08);
+  --shadow-card:     #3a3a3c;
+}
+/* ─────────────────────────────────────────────────────────────────── */
+
 @layer base {
   html {
     font-family: 'Inter Variable', 'SF Pro Text', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     font-feature-settings: 'ss03', 'cv11';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #f5f5f7;
-    color: #1d1d1f;
+    background-color: rgb(var(--color-canvas-parchment));
+    color: rgb(var(--color-ink));
   }
 
   body {
@@ -45,7 +105,7 @@
 
   /* Light frosted panel — nav, popovers, cards on parchment */
   .glass-light {
-    @apply bg-canvas/80 backdrop-blur-frost backdrop-saturate-[180%] border border-black/[0.06];
+    @apply bg-canvas/80 backdrop-blur-frost backdrop-saturate-[180%] border border-black/[0.06] dark:border-white/[0.06];
   }
 
   /* Apple card — frosted glass variant */

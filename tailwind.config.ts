@@ -2,42 +2,47 @@ import type { Config } from 'tailwindcss'
 
 const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        // Apple brand & accent
+        // Apple brand & accent (fixed — no dark variant)
         'apple-blue': '#0066cc',
         'apple-blue-focus': '#0071e3',
         'apple-blue-dark': '#2997ff',
 
-        // Apple surfaces
-        'canvas': '#ffffff',
-        'canvas-parchment': '#f5f5f7',
-        'surface-pearl': '#fafafc',
+        // Apple surfaces — theme-aware via CSS variables
+        'canvas': 'rgb(var(--color-canvas) / <alpha-value>)',
+        'canvas-parchment': 'rgb(var(--color-canvas-parchment) / <alpha-value>)',
+        'surface-pearl': 'rgb(var(--color-surface-pearl) / <alpha-value>)',
+
+        // Fixed dark surfaces (always dark)
         'surface-tile-1': '#1c1c1e',
         'surface-tile-2': '#2c2c2e',
         'surface-tile-3': '#252527',
         'surface-elevated': '#3a3a3c',
         'surface-black': '#000000',
-        'chip-translucent': '#d2d2d7',
 
-        // Apple text
-        'ink': '#1d1d1f',
-        'ink-80': '#333333',
-        'ink-48': '#7a7a7a',
+        // Theme-aware chip
+        'chip-translucent': 'rgb(var(--color-chip-translucent) / <alpha-value>)',
+
+        // Apple text — theme-aware
+        'ink': 'rgb(var(--color-ink) / <alpha-value>)',
+        'ink-80': 'rgb(var(--color-ink-80) / <alpha-value>)',
+        'ink-48': 'rgb(var(--color-ink-48) / <alpha-value>)',
         'muted': '#cccccc',
 
-        // Apple hairlines
-        'divider': '#f0f0f0',
-        'hairline': '#e0e0e0',
+        // Apple hairlines — theme-aware
+        'divider': 'rgb(var(--color-divider) / <alpha-value>)',
+        'hairline': 'rgb(var(--color-hairline) / <alpha-value>)',
 
-        // Budget app extensions
-        'input-editable': '#e8f0fe',
-        'kpi-green': '#e8f5e9',
-        'kpi-green-text': '#1b5e20',
-        'input-editable-border': '#c5d8fd',
+        // Budget app extensions — theme-aware
+        'input-editable': 'rgb(var(--color-input-editable) / <alpha-value>)',
+        'kpi-green': 'rgb(var(--color-kpi-green) / <alpha-value>)',
+        'kpi-green-text': 'rgb(var(--color-kpi-green-text) / <alpha-value>)',
+        'input-editable-border': 'rgb(var(--color-input-editable-border) / <alpha-value>)',
 
-        // Status colors
+        // Status colors (fixed)
         'status-green': '#34c759',
         'status-yellow': '#ff9f0a',
         'status-red': '#ff3b30',
@@ -102,8 +107,8 @@ const config: Config = {
       },
       boxShadow: {
         'product': 'rgba(0, 0, 0, 0.22) 3px 5px 30px 0',
-        'hairline': '0 0 0 1px rgba(0, 0, 0, 0.08)',
-        'card': '0 0 0 1px #e0e0e0',
+        'hairline': '0 0 0 1px var(--shadow-hairline)',
+        'card': '0 0 0 1px var(--shadow-card)',
       },
       keyframes: {
         'pulse-red': {
