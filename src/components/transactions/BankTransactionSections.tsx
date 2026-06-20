@@ -92,34 +92,6 @@ export default function BankTransactionSections({
 
   return (
     <div className="space-y-4">
-      {/* Institution filter tabs */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <button
-          onClick={() => onBankChange(null)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
-            selected === null
-              ? 'bg-ink text-white'
-              : 'bg-divider text-ink-48 hover:text-ink'
-          }`}
-        >
-          All
-        </button>
-        {uniqueInstitutions.map((inst) => (
-          <button
-            key={inst}
-            onClick={() => onBankChange(inst === selected ? null : inst)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
-              selected === inst
-                ? 'bg-ink text-white'
-                : 'bg-divider text-ink-48 hover:text-ink'
-            }`}
-          >
-            <InstitutionLogo institution={inst} size="sm" />
-            {inst}
-          </button>
-        ))}
-      </div>
-
       {/* Category filter chips */}
       {availableCategories.length > 0 && (
         <div className="flex items-center gap-2 flex-wrap">

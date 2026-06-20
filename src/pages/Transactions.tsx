@@ -190,10 +190,12 @@ export default function Transactions() {
 
       <FadeInView>
         <SpendingSummary
-          transactions={summaryTransactions}
+          transactions={typeFiltered}
           categories={categories}
           loading={loading}
           refundMatches={refundMatches}
+          selectedBank={selectedBank}
+          onBankChange={setSelectedBank}
         />
       </FadeInView>
 
