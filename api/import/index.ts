@@ -48,7 +48,23 @@ function isTransfer(merchant: string): boolean {
     lower.startsWith('transfer to ') ||
     lower.startsWith('transfer from ') ||
     lower.includes('wire transfer') ||
-    lower.includes('zelle transfer')
+    lower.includes('zelle') ||
+    lower.includes('cash app') ||
+    lower.includes('cashapp') ||
+    lower.includes('venmo') ||
+    // Food delivery subscription fees — baked into budget via monthlyTarget
+    (lower.includes('subscription') && (lower.includes('doordash') || lower.includes('dashpass') || lower.includes('grubhub') || lower.includes('uber'))) ||
+    // Credit card payments (double-counted — already tracked on the card)
+    lower.includes('payment to discover') ||
+    lower.includes('payment to chase') ||
+    lower.includes('payment to amex') ||
+    lower.includes('payment to american express') ||
+    lower.includes('payment-discover') ||
+    lower.includes('payment-chase') ||
+    lower.includes('payment-amex') ||
+    lower.includes('autopay-discover') ||
+    lower.includes('autopay-chase') ||
+    lower.includes('autopay-amex')
   )
 }
 
@@ -240,10 +256,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   let rows = parse(content, format)
 
-  // Filter WF online transfers (same rule as Plaid sync)
-  if (format === 'wells-fargo') {
-    rows = rows.filter((r) => !isTransfer(r.merchant))
-  }
+  // Filter transfers across all formats — credit card payments and P2P transfers are double-counted
+  rows = rows.filter((r) => !isTransfer(r.merchant))
 
   if (rows.length === 0) {
     return res.status(200).json({ parsed: 0, toImport: 0, skipped: 0, imported: 0, dateRange: null })

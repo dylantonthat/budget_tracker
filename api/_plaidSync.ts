@@ -64,12 +64,26 @@ function plaidCategories(tx: PlaidTransaction) {
   }
 }
 
-function shouldSkipTransaction(tx: PlaidTransaction, institution: string): boolean {
-  const inst = institution.toLowerCase()
-  if (inst.includes('wells fargo') || inst.includes('wellsfargo') || inst.includes('platypus')) {
-    const primary = tx.personal_finance_category?.primary ?? ''
-    if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT') return true
-  }
+function shouldSkipTransaction(tx: PlaidTransaction, _institution: string): boolean {
+  const primary = tx.personal_finance_category?.primary ?? ''
+  if (primary === 'TRANSFER_IN' || primary === 'TRANSFER_OUT') return true
+
+  // Keyword-based fallback for P2P and transfer apps that Plaid may not classify as transfers
+  const merchant = (tx.merchant_name || tx.name || '').toLowerCase()
+  if (
+    merchant.includes('zelle') ||
+    merchant.includes('cash app') ||
+    merchant.includes('cashapp') ||
+    merchant.includes('venmo')
+  ) return true
+
+  // Food delivery subscription fees — baked into budget via monthlyTarget
+  if (
+    merchant.includes('subscription') &&
+    (merchant.includes('doordash') || merchant.includes('dashpass') ||
+     merchant.includes('grubhub') || merchant.includes('uber'))
+  ) return true
+
   return false
 }
 
@@ -173,19 +187,16 @@ export async function syncPlaidItemTransactions(itemId: string, resetCursor = fa
   if (resetCursor) {
     await prisma.plaidItem.update({ where: { itemId }, data: { syncCursor: null } })
 
-    // Remove previously imported transfers that are now filtered out
-    const inst = plaidItem.institution.toLowerCase()
-    if (inst.includes('wells fargo') || inst.includes('wellsfargo') || inst.includes('platypus')) {
-      await prisma.transaction.deleteMany({
-        where: {
-          plaidInstitution: plaidItem.institution,
-          OR: [
-            { plaidCategoryPrimary: 'TRANSFER_IN' },
-            { plaidCategoryPrimary: 'TRANSFER_OUT' },
-          ],
-        },
-      })
-    }
+    // Remove previously imported transfers — these are double-counted (credit card payments, savings moves, P2P)
+    await prisma.transaction.deleteMany({
+      where: {
+        plaidInstitution: plaidItem.institution,
+        OR: [
+          { plaidCategoryPrimary: 'TRANSFER_IN' },
+          { plaidCategoryPrimary: 'TRANSFER_OUT' },
+        ],
+      },
+    })
 
     // Remove previously imported subscription transactions — these are already counted in needs via monthlyTarget
     await prisma.transaction.deleteMany({
