@@ -4,9 +4,10 @@ import CategoryBudgetForm from '@/components/setup/CategoryBudgetForm'
 import IncomeForm from '@/components/setup/IncomeForm'
 import SavingsForm from '@/components/setup/SavingsForm'
 import ConnectedBanksPanel from '@/components/transactions/ConnectedBanksPanel'
+import ImportPanel from '@/components/transactions/ImportPanel'
 import { FadeInView } from '@/components/ui/motion'
 
-type Tab = 'income' | 'balances' | 'budget' | 'banks'
+type Tab = 'income' | 'balances' | 'budget' | 'banks' | 'import'
 
 // Bank logos shown as a cluster in the Connected Banks tab
 const BANK_LOGOS = [
@@ -69,6 +70,15 @@ const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     icon: (
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+      </svg>
+    ),
+  },
+  {
+    id: 'import',
+    label: 'Import History',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
       </svg>
     ),
   },
@@ -137,6 +147,13 @@ export default function Settings() {
           <AppleCard>
             <h2 className="text-tagline text-ink font-semibold mb-2">Connected Banks</h2>
             <ConnectedBanksPanel />
+          </AppleCard>
+        )}
+
+        {activeTab === 'import' && (
+          <AppleCard>
+            <h2 className="text-tagline text-ink font-semibold mb-2">Import History</h2>
+            <ImportPanel />
           </AppleCard>
         )}
       </FadeInView>
