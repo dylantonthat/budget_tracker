@@ -273,7 +273,7 @@ export default function Dashboard() {
                         {donutData.map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
                       </Pie>
                       <Tooltip
-                        formatter={(value: number) => [`${fmt(value)} (${totalSpent > 0 ? ((value / totalSpent) * 100).toFixed(1) : 0}%)`, 'Spent']}
+                        formatter={(value: number, _name: string, props: { payload?: { name?: string } }) => [`${fmt(value)} (${totalSpent > 0 ? ((value / totalSpent) * 100).toFixed(1) : 0}%)`, props.payload?.name ?? 'Spent']}
                         contentStyle={chartTooltipStyle}
                         labelStyle={chartTooltipLabelStyle}
                       />

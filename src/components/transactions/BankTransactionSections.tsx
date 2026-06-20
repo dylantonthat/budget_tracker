@@ -14,7 +14,9 @@ interface Props {
 }
 
 const fmt = (n: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(n))
+
+const amountColor = (n: number) => (n < 0 ? 'text-kpi-green-text' : 'text-status-red')
 
 export default function BankTransactionSections({
   transactions,
@@ -285,7 +287,7 @@ function TransactionRow({
           </div>
         </div>
         <div className="flex items-center gap-2 ml-4 flex-shrink-0">
-          <p className="text-body-strong font-semibold text-ink">{fmt(tx.totalAmount)}</p>
+          <p className={`text-body-strong font-semibold ${amountColor(tx.totalAmount)}`}>{fmt(tx.totalAmount)}</p>
           {onUpdate && (
             <span
               className="text-ink-48 text-sm transition-transform duration-150 w-5 text-center"

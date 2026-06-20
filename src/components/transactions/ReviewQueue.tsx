@@ -11,7 +11,7 @@ interface Props {
 
 export default function ReviewQueue({ pending, categories, onApprove, onDismiss }: Props) {
   const fmt = (n: number) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(n))
 
   if (pending.length === 0) {
     return (
@@ -74,7 +74,7 @@ function ReviewItem({
           )}
         </div>
         <p className="text-caption text-ink-48 mt-0.5">
-          {new Date(tx.date).toLocaleDateString()} · {fmt(tx.totalAmount)}
+          {new Date(tx.date).toLocaleDateString()} · <span className={tx.totalAmount < 0 ? 'text-kpi-green-text' : 'text-status-red'}>{fmt(tx.totalAmount)}</span>
         </p>
       </div>
 

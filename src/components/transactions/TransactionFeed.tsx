@@ -10,7 +10,7 @@ interface Props {
 }
 
 const fmt = (n: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(n))
 
 export default function TransactionFeed({ transactions, categories, loading, onDelete }: Props) {
   const [institutionFilter, setInstitutionFilter] = useState<string>('all')
@@ -143,7 +143,7 @@ function TransactionRow({
         </p>
       </div>
       <div className="flex items-center gap-3 ml-4 flex-shrink-0">
-        <p className="text-body-strong font-semibold text-ink">{fmt(tx.totalAmount)}</p>
+        <p className={`text-body-strong font-semibold ${tx.totalAmount < 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>{fmt(tx.totalAmount)}</p>
         {onDelete && (
           <button
             onClick={() => onDelete(tx.id)}
