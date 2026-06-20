@@ -61,10 +61,6 @@ export default function Transactions() {
     ? tagFiltered.filter((t) => t.splits.some((s) => s.categoryId === selectedCategory))
     : tagFiltered
 
-  const summaryTransactions = selectedBank
-    ? typeFiltered.filter((t) => (t.plaidInstitution ?? 'Other') === selectedBank)
-    : typeFiltered
-
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
     await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
     await Promise.all([refetch(), refetchUnreviewed()])
@@ -208,7 +204,6 @@ export default function Transactions() {
           onUpdate={update}
           refundMatches={refundMatches}
           selectedBank={selectedBank}
-          onBankChange={setSelectedBank}
           availableCategories={availableCategories}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}

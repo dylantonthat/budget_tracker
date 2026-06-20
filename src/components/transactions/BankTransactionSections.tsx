@@ -13,7 +13,6 @@ interface Props {
   onUpdate?: (id: string, data: Partial<Transaction> & { splits?: Array<{ categoryId: string; amount: number }> }) => Promise<void>
   refundMatches?: Map<string, Transaction>
   selectedBank: string | null
-  onBankChange: (bank: string | null) => void
   availableCategories: BudgetCategory[]
   selectedCategory: string | null
   onCategoryChange: (id: string | null) => void
@@ -32,7 +31,6 @@ export default function BankTransactionSections({
   onUpdate,
   refundMatches,
   selectedBank: selected,
-  onBankChange,
   availableCategories,
   selectedCategory,
   onCategoryChange,
