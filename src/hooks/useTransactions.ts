@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { Transaction } from '@/types'
+import type { Transaction, CategoryRuleMeta } from '@/types'
 import { cacheKeys, patchBootstrapCache, readCache, writeCache } from '@/lib/appCache'
 
 function transactionsKey(year?: number, month?: number, reviewed?: boolean) {
@@ -60,15 +60,16 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
     }
   }
 
-  const update = async (id: string, data: Partial<Transaction>): Promise<void> => {
+  const update = async (id: string, data: Partial<Transaction>): Promise<(Transaction & { _meta?: CategoryRuleMeta }) | undefined> => {
     const res = await fetch(`/api/transactions/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     })
     if (res.ok) {
-      const updated = (await res.json()) as Transaction
+      const updated = (await res.json()) as Transaction & { _meta?: CategoryRuleMeta }
       updateList((prev) => prev.map((t) => (t.id === id ? updated : t)))
+      return updated
     }
   }
 

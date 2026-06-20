@@ -42,14 +42,55 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Upsert a CategoryRule so future syncs respect this override
     if (isUserOverridden && splits && splits.length > 0) {
+      const newCategoryId = splits[0].categoryId
+
       await prisma.categoryRule.upsert({
         where: { merchantString: transaction.merchant },
-        create: {
-          merchantString: transaction.merchant,
-          targetCategoryId: splits[0].categoryId,
+        create: { merchantString: transaction.merchant, targetCategoryId: newCategoryId },
+        update: { targetCategoryId: newCategoryId },
+      })
+
+      // Auto-apply to all other unreviewed transactions from the same merchant
+      const otherUnreviewed = await prisma.transaction.findMany({
+        where: { merchant: transaction.merchant, reviewed: false, id: { not: id } },
+        select: { id: true, totalAmount: true },
+      })
+      for (const tx of otherUnreviewed) {
+        await prisma.transactionSplit.deleteMany({ where: { transactionId: tx.id } })
+        await prisma.transactionSplit.create({
+          data: { transactionId: tx.id, categoryId: newCategoryId, amount: tx.totalAmount },
+        })
+        await prisma.transaction.update({
+          where: { id: tx.id },
+          data: { reviewed: true, isUserOverridden: true },
+        })
+      }
+
+      // Find already-reviewed transactions from same merchant with a different category
+      const conflicting = await prisma.transaction.findMany({
+        where: {
+          merchant: transaction.merchant,
+          reviewed: true,
+          id: { not: id },
+          splits: { none: { categoryId: newCategoryId } },
         },
-        update: {
-          targetCategoryId: splits[0].categoryId,
+        include: {
+          splits: { include: { category: true }, orderBy: { amount: 'desc' }, take: 1 },
+        },
+        orderBy: { date: 'desc' },
+      })
+
+      return res.status(200).json({
+        ...transaction,
+        _meta: {
+          retroactiveCount: otherUnreviewed.length,
+          conflicting: conflicting.map((tx) => ({
+            id: tx.id,
+            merchant: tx.merchant,
+            totalAmount: tx.totalAmount,
+            date: tx.date,
+            currentCategoryName: tx.splits[0]?.category?.name ?? 'Unknown',
+          })),
         },
       })
     }

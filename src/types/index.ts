@@ -160,6 +160,17 @@ export interface AiInsights {
   stale?: boolean
 }
 
+export interface CategoryRuleMeta {
+  retroactiveCount: number
+  conflicting: Array<{
+    id: string
+    merchant: string
+    totalAmount: number
+    date: string
+    currentCategoryName: string
+  }>
+}
+
 export interface TaxInsights {
   estimatedAnnualTax: number
   estimatedRefund: string

@@ -25,6 +25,12 @@ export default function Transactions() {
   const [reviewOpen, setReviewOpen] = useState(true)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [conflictPrompt, setConflictPrompt] = useState<{
+    merchant: string
+    categoryId: string
+    newCategoryName: string
+    count: number
+  } | null>(null)
 
   const { year, month } = viewDate
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
@@ -64,7 +70,28 @@ export default function Transactions() {
     : tagFiltered
 
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
-    await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
+    const result = await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
+    await Promise.all([refetch(), refetchUnreviewed()])
+    const meta = result?._meta
+    if (meta && meta.conflicting.length > 0) {
+      const newCategoryName = categories.find((c) => c.id === splits[0].categoryId)?.name ?? 'selected category'
+      setConflictPrompt({
+        merchant: result!.merchant,
+        categoryId: splits[0].categoryId,
+        newCategoryName,
+        count: meta.conflicting.length,
+      })
+    }
+  }
+
+  const handleConflictYes = async () => {
+    if (!conflictPrompt) return
+    await fetch('/api/transactions/bulk-recategorize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ merchantString: conflictPrompt.merchant, categoryId: conflictPrompt.categoryId }),
+    })
+    setConflictPrompt(null)
     await Promise.all([refetch(), refetchUnreviewed()])
   }
 
@@ -150,6 +177,9 @@ export default function Transactions() {
                 categories={categories}
                 onApprove={handleApprove}
                 onDismiss={handleDismiss}
+                conflictPrompt={conflictPrompt}
+                onConflictYes={handleConflictYes}
+                onConflictNo={() => setConflictPrompt(null)}
               />
             )}
           </div>
