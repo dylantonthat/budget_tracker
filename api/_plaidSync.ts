@@ -85,6 +85,7 @@ export async function deleteEPaymentTransactions(): Promise<number> {
       OR: [
         { merchant: { contains: 'epayment', mode: 'insensitive' } },
         { merchant: { contains: 'e-payment', mode: 'insensitive' } },
+        { merchant: { contains: 'internet payment', mode: 'insensitive' } },
       ],
     },
   })
@@ -167,7 +168,7 @@ function shouldSkipTransaction(tx: PlaidTransaction, _institution: string): bool
      merchant.includes('grubhub') || merchant.includes('uber'))
   ) return true
 
-  if (merchant.includes('epayment') || merchant.includes('e-payment')) return true
+  if (merchant.includes('epayment') || merchant.includes('e-payment') || merchant.includes('internet payment')) return true
 
   return false
 }
