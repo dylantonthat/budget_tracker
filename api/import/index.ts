@@ -56,7 +56,10 @@ function isTransfer(merchant: string): boolean {
     lower.includes('epayment') ||
     lower.includes('e-payment') ||
     lower.includes('internet payment') ||
-    lower.includes('payment')
+    lower.includes('payment') ||
+    lower.includes('recurring') ||
+    lower.includes('money transfer') ||
+    lower.includes('fid bkg svc')
   )
 }
 
