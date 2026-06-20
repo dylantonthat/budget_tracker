@@ -5,18 +5,23 @@ interface Props {
   transactions: Transaction[]
   categories: BudgetCategory[]
   loading: boolean
+  refundMatches?: Map<string, Transaction>
 }
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 
-export default function SpendingSummary({ transactions, categories, loading }: Props) {
+export default function SpendingSummary({ transactions, categories, loading, refundMatches }: Props) {
   const bufferCategory = categories.find((c) => c.isBuffer)
   const bufferId = bufferCategory?.id
 
   const spendingTxs = transactions.filter((t) => t.totalAmount > 0)
 
   const totalSpent = spendingTxs.reduce((sum, t) => sum + t.totalAmount, 0)
+  const totalRefunded = refundMatches
+    ? Array.from(refundMatches.values()).reduce((sum, t) => sum + Math.abs(t.totalAmount), 0)
+    : 0
+  const netSpent = totalSpent - totalRefunded
 
   const byInstitution = spendingTxs.reduce<Record<string, number>>((acc, t) => {
     const key = t.plaidInstitution ?? 'Manual'
@@ -46,7 +51,10 @@ export default function SpendingSummary({ transactions, categories, loading }: P
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
         <div className="rounded-lg bg-input-editable/40 p-4">
           <p className="text-caption text-ink-48">Total spent</p>
-          <p className="text-body-strong font-semibold text-ink mt-1">{fmt(totalSpent)}</p>
+          <p className="text-body-strong font-semibold text-ink mt-1">{fmt(netSpent)}</p>
+          {totalRefunded > 0 && (
+            <p className="text-fine-print text-kpi-green-text mt-0.5">{fmt(totalRefunded)} refunded</p>
+          )}
         </div>
         <div className="rounded-lg bg-input-editable/40 p-4">
           <p className="text-caption text-ink-48">Transactions</p>

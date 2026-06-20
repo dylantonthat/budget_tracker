@@ -11,6 +11,7 @@ interface Props {
   loading: boolean
   onDelete?: (id: string) => void
   onUpdate?: (id: string, data: Partial<Transaction> & { splits?: Array<{ categoryId: string; amount: number }> }) => Promise<void>
+  refundMatches?: Map<string, Transaction>
 }
 
 const fmt = (n: number) =>
@@ -24,6 +25,7 @@ export default function BankTransactionSections({
   loading,
   onDelete,
   onUpdate,
+  refundMatches,
 }: Props) {
   const [items, setItems] = useState<PlaidItem[]>([])
   const [itemsLoading, setItemsLoading] = useState(true)
@@ -134,6 +136,7 @@ export default function BankTransactionSections({
                   categoryMap={categoryMap}
                   onDelete={onDelete}
                   onUpdate={onUpdate}
+                  refund={refundMatches?.get(tx.id)}
                 />
               ))}
             </div>
@@ -170,6 +173,7 @@ export default function BankTransactionSections({
                         categoryMap={categoryMap}
                         onDelete={onDelete}
                         onUpdate={onUpdate}
+                        refund={refundMatches?.get(tx.id)}
                       />
                     ))}
                   </div>
@@ -194,12 +198,14 @@ function TransactionRow({
   categoryMap,
   onDelete,
   onUpdate,
+  refund,
 }: {
   tx: Transaction
   categories: BudgetCategory[]
   categoryMap: Map<string, BudgetCategory>
   onDelete?: (id: string) => void
   onUpdate?: (id: string, data: Partial<Transaction> & { splits?: SplitRow[] }) => Promise<void>
+  refund?: Transaction
 }) {
   const [expanded, setExpanded] = useState(false)
   const [splits, setSplits] = useState<SplitRow[]>(() =>
@@ -307,6 +313,17 @@ function TransactionRow({
           )}
         </div>
       </div>
+
+      {refund && (
+        <div className="flex items-center justify-between pb-2 pl-9 -mt-1">
+          <p className="text-fine-print text-kpi-green-text">
+            ↩ Refund · {new Date(refund.date).toLocaleDateString()}
+          </p>
+          <p className="text-fine-print font-semibold text-kpi-green-text">
+            -{fmt(Math.abs(refund.totalAmount))}
+          </p>
+        </div>
+      )}
 
       {expanded && onUpdate && (
         <div className="pb-4 pt-2 pl-3 border-l-2 border-apple-blue/30 ml-1 mb-2 space-y-4">

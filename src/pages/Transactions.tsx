@@ -9,6 +9,7 @@ import SpendingSummary from '@/components/transactions/SpendingSummary'
 import BankTransactionSections from '@/components/transactions/BankTransactionSections'
 import ReviewQueue from '@/components/transactions/ReviewQueue'
 import type { TransactionSplit } from '@/types'
+import { matchRefunds } from '@/lib/refundMatcher'
 
 function shiftMonth(year: number, month: number, delta: number) {
   const d = new Date(year, month - 1 + delta, 1)
@@ -38,10 +39,13 @@ export default function Transactions() {
   const isCurrentMonth =
     year === now.getFullYear() && month === now.getMonth() + 1
 
-  const allTags = [...new Set(transactions.flatMap((t) => t.tags ?? []))].sort()
+  const refundMatches = matchRefunds(transactions)
+  const expenseTransactions = transactions.filter((t) => t.totalAmount > 0)
+
+  const allTags = [...new Set(expenseTransactions.flatMap((t) => t.tags ?? []))].sort()
   const filteredTransactions = selectedTag
-    ? transactions.filter((t) => t.tags?.includes(selectedTag))
-    : transactions
+    ? expenseTransactions.filter((t) => t.tags?.includes(selectedTag))
+    : expenseTransactions
 
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
     await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
@@ -171,6 +175,7 @@ export default function Transactions() {
           transactions={filteredTransactions}
           categories={categories}
           loading={loading}
+          refundMatches={refundMatches}
         />
       </FadeInView>
 
@@ -181,6 +186,7 @@ export default function Transactions() {
           loading={loading}
           onDelete={remove}
           onUpdate={update}
+          refundMatches={refundMatches}
         />
       </FadeInView>
 
