@@ -60,13 +60,6 @@ export default function ConnectedBanksPanel() {
   }, [])
 
   const [resyncingAll, setResyncingAll] = useState(false)
-  const [deduplicating, setDeduplicating] = useState(false)
-
-  const deduplicateApplePay = async () => {
-    setDeduplicating(true)
-    await fetch('/api/plaid/manage?type=deduplicate', { method: 'POST' })
-    setDeduplicating(false)
-  }
 
   const refreshNow = async () => {
     setRefreshing(true)
@@ -108,9 +101,6 @@ export default function ConnectedBanksPanel() {
         </p>
         {allItems.length > 0 && (
           <div className="flex gap-2">
-            <AppleButton size="sm" variant="ghost" onClick={deduplicateApplePay} loading={deduplicating}>
-              Remove Apple Pay dupes
-            </AppleButton>
             <AppleButton size="sm" variant="ghost" onClick={resyncAllHistory} loading={resyncingAll}>
               Resync all history
             </AppleButton>
