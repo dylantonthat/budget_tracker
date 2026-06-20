@@ -67,7 +67,7 @@ export default function HoldingsCard() {
         </div>
       )}
 
-      <div className="overflow-y-auto max-h-80 space-y-3 scrollbar-hide">
+      <div className="overflow-y-auto max-h-80 space-y-3 scrollbar-apple">
         {holdings
           .filter((h) => !['DOGE', 'DOGECOIN'].includes((h.ticker ?? '').toUpperCase()) && !/dogecoin/i.test(h.name))
           .map((h) => {
