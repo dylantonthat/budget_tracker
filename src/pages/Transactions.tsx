@@ -10,6 +10,8 @@ import BankTransactionSections from '@/components/transactions/BankTransactionSe
 import ReviewQueue from '@/components/transactions/ReviewQueue'
 import type { TransactionSplit } from '@/types'
 import { matchRefunds } from '@/lib/refundMatcher'
+import MonthYearPicker from '@/components/transactions/MonthYearPicker'
+import { useTransactionBounds } from '@/hooks/useTransactionBounds'
 
 function shiftMonth(year: number, month: number, delta: number) {
   const d = new Date(year, month - 1 + delta, 1)
@@ -33,6 +35,7 @@ export default function Transactions() {
   } | null>(null)
 
   const { year, month } = viewDate
+  const transactionBounds = useTransactionBounds()
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
   const { transactions: unreviewed, update: updateUnreviewed, refetch: refetchUnreviewed } = useTransactions(year, month, false)
   const { categories } = useCategories()
@@ -127,15 +130,24 @@ export default function Transactions() {
               variant="ghost"
               size="sm"
               aria-label="Previous month"
+              disabled={
+                transactionBounds
+                  ? year === transactionBounds.minYear && month === transactionBounds.minMonth
+                  : false
+              }
               onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, -1))}
             >
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             </AppleButton>
-            <span className="text-caption-strong font-semibold text-ink min-w-[140px] text-center">
-              {monthLabel}
-            </span>
+            <MonthYearPicker
+              year={year}
+              month={month}
+              bounds={transactionBounds}
+              label={monthLabel}
+              onChange={(y, m) => setViewDate({ year: y, month: m })}
+            />
             <AppleButton
               variant="ghost"
               size="sm"

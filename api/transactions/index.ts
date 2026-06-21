@@ -6,7 +6,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireAuth(req, res)) return
 
   if (req.method === 'GET') {
-    const { year, month, reviewed } = req.query
+    const { year, month, reviewed, bounds } = req.query
+
+    if (bounds === 'true') {
+      const [earliest, latest] = await Promise.all([
+        prisma.transaction.findFirst({ orderBy: { date: 'asc' }, select: { date: true } }),
+        prisma.transaction.findFirst({ orderBy: { date: 'desc' }, select: { date: true } }),
+      ])
+      return res.status(200).json({
+        min: earliest?.date ?? null,
+        max: latest?.date ?? null,
+      })
+    }
 
     const where: Record<string, unknown> = {}
 
