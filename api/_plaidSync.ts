@@ -218,7 +218,7 @@ async function upsertPlaidTransaction(
   // Resolve category: user rule > P2P auto-assign > keyword rule > Plaid mapping > Buffer
   const merchantLower = merchant.toLowerCase()
   const peerCategoryId = isPeerTransferMerchant(merchantLower) ? categoryLookup.get('Transfer') : undefined
-  const userRuleCategoryId = [...ruleMap.entries()].find(([key]) => merchantLower.includes(key.toLowerCase()))?.[1]
+  const userRuleCategoryId = [...ruleMap.entries()].sort((a, b) => b[0].length - a[0].length).find(([key]) => merchantLower.includes(key.toLowerCase()))?.[1]
   const categoryId =
     userRuleCategoryId ??
     peerCategoryId ??
