@@ -120,10 +120,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Upsert a CategoryRule so future syncs respect this override
     if (isUserOverridden && splits && splits.length > 0) {
       const newCategoryId = splits[0].categoryId
+      const keyword = transaction.merchant.replace(/\s*#\d+.*$/, '').replace(/\*.*$/, '').replace(/\s+\d+.*$/, '').trim().toLowerCase()
 
       await prisma.categoryRule.upsert({
-        where: { merchantString: transaction.merchant },
-        create: { merchantString: transaction.merchant, targetCategoryId: newCategoryId },
+        where: { merchantString: keyword },
+        create: { merchantString: keyword, targetCategoryId: newCategoryId },
         update: { targetCategoryId: newCategoryId },
       })
 
