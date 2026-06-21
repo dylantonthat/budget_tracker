@@ -19,6 +19,9 @@ interface SavingsFormProps {
   onSaved?: () => void
 }
 
+// Plaid key set but not actually synced — treat as manual editable inputs
+const MANUAL_PLAID_KEYS = new Set(['roth_ira', 'k401'])
+
 const SavingsForm = forwardRef<SavingsFormHandle, SavingsFormProps>(
   ({ showSubmit = true, submitLabel = 'Save Balances', onSaved }, ref) => {
     const now = new Date()
@@ -49,7 +52,7 @@ const SavingsForm = forwardRef<SavingsFormHandle, SavingsFormProps>(
         year,
         month,
         balances: accounts
-          .filter((a) => !a.plaidKey)
+          .filter((a) => !a.plaidKey || MANUAL_PLAID_KEYS.has(a.plaidKey))
           .map((a) => ({
             accountId: a.id,
             balance: balances[a.id] ?? 0,
@@ -112,7 +115,7 @@ const SavingsForm = forwardRef<SavingsFormHandle, SavingsFormProps>(
               onBalanceChange={(value) =>
                 setBalances((prev) => ({ ...prev, [account.id]: value }))
               }
-              readOnly={!!account.plaidKey}
+              readOnly={!!account.plaidKey && !MANUAL_PLAID_KEYS.has(account.plaidKey ?? '')}
             />
           ))}
         </div>

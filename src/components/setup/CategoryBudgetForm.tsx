@@ -200,6 +200,7 @@ function EditCategoryRow({
   const [customGroup, setCustomGroup] = useState('')
   const [isRollover, setIsRollover] = useState(category.isRollover)
   const [isBuffer, setIsBuffer] = useState(category.isBuffer)
+  const [billingDay, setBillingDay] = useState<string>(category.billingDay != null ? String(category.billingDay) : '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -220,7 +221,9 @@ function EditCategoryRow({
       groupSelection === NEW_GROUP_VALUE
         ? customGroup.trim() || null
         : groupSelection.trim() || null
-    await onSave({ name: name.trim(), monthlyTarget, color, group, isRollover, isBuffer })
+    const billingDayNum = billingDay.trim() !== '' ? parseInt(billingDay, 10) : null
+    const validBillingDay = billingDayNum !== null && billingDayNum >= 1 && billingDayNum <= 31 ? billingDayNum : null
+    await onSave({ name: name.trim(), monthlyTarget, color, group, isRollover, isBuffer, billingDay: validBillingDay })
     setSaving(false)
   }
 
@@ -254,6 +257,17 @@ function EditCategoryRow({
           onChange={(e) => setCustomGroup(e.target.value)}
           hint="e.g. Housing, Subscriptions"
         />
+      )}
+      {(groupSelection === 'Subscriptions' || category.group === 'Subscriptions') && (
+        <div className="flex items-center gap-3">
+          <AppleInput
+            label="Billing day (1–31)"
+            value={billingDay}
+            onChange={(e) => setBillingDay(e.target.value)}
+            hint="Day of month this subscription charges"
+            className="w-32"
+          />
+        </div>
       )}
       <div className="flex flex-wrap items-center gap-4">
         <div>

@@ -40,6 +40,7 @@ export interface BudgetCategory {
   color: string
   sortOrder?: number
   group?: string | null
+  billingDay?: number | null
 }
 
 export interface MonthlyRollover {

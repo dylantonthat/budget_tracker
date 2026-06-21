@@ -46,6 +46,7 @@ model BudgetCategory {
   color         String             @default("#0066cc")
   sortOrder     Int                @default(0)
   group         String?
+  billingDay    Int?
   splits        TransactionSplit[]
   rollovers     MonthlyRollover[]
   rules         CategoryRule[]

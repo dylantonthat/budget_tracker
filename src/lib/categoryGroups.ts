@@ -43,12 +43,12 @@ export function getGroupOptions(categories: BudgetCategory[]): string[] {
   return [...new Set([...SUGGESTED_GROUPS, ...existing])].sort()
 }
 
-export const AMOUNT_ONLY_GROUPS = new Set(['Subscriptions'])
+export const AMOUNT_ONLY_GROUPS = new Set<string>([])
 
 export function isAmountOnlyGroup(groupName: string): boolean {
   return AMOUNT_ONLY_GROUPS.has(groupName)
 }
 
-export function isAmountOnlyCategory(cat: BudgetCategory): boolean {
-  return cat.bucket === 'financial' || AMOUNT_ONLY_GROUPS.has(cat.group ?? '')
+export function isAmountOnlyCategory(_cat: BudgetCategory): boolean {
+  return false
 }

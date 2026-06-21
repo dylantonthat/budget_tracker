@@ -10,6 +10,7 @@ import AppleCard from '@/components/ui/AppleCard'
 import { FadeInView } from '@/components/ui/motion'
 import { useBootstrap } from '@/hooks/useBootstrap'
 import { usePrevMonthSpend } from '@/hooks/usePrevMonthSpend'
+import { useSubscriptionBillingDays } from '@/hooks/useSubscriptionBillingDays'
 import { chartTooltipLabelStyle, chartTooltipStyle } from '@/lib/chartTheme'
 import { calcIncome } from '@/lib/income'
 import { useMemo, useState } from 'react'
@@ -58,6 +59,9 @@ export default function Dashboard() {
   const prevYear = month === 1 ? year - 1 : year
   const prevMonth = month === 1 ? 12 : month - 1
   const prevSpendMap = usePrevMonthSpend(prevYear, prevMonth)
+
+  const subscriptionCategories = needsCategories.filter((c) => c.group === 'Subscriptions')
+  const billingDayMap = useSubscriptionBillingDays(subscriptionCategories, year, month)
 
   const [lifestyleExpanded, setLifestyleExpanded] = useState(false)
   const [spendingTab, setSpendingTab] = useState<'needs' | 'lifestyle'>('needs')
@@ -182,6 +186,7 @@ export default function Dashboard() {
                   fmt={fmt}
                   loading={loading && !hasData}
                   prevSpendMap={prevSpendMap}
+                  billingDayMap={billingDayMap}
                 />
                 <div className="border-t border-hairline mt-4 pt-3 flex justify-between">
                   <span className="text-caption-strong font-semibold text-ink">Total</span>

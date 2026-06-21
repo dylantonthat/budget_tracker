@@ -8,6 +8,7 @@ interface Props {
   fmt: (n: number) => string
   loading?: boolean
   prevSpendMap?: Map<string, number>
+  billingDayMap?: Map<string, number>
 }
 
 function MoMBadge({ categoryId, spent, prevSpendMap }: { categoryId: string; spent: number; prevSpendMap?: Map<string, number> }) {
@@ -24,23 +25,32 @@ function MoMBadge({ categoryId, spent, prevSpendMap }: { categoryId: string; spe
   )
 }
 
+function ordinal(day: number) {
+  const s = day === 1 ? 'st' : day === 2 ? 'nd' : day === 3 ? 'rd' : 'th'
+  return `${day}${s}`
+}
+
 function BudgetRow({
   cat,
   spent,
   fmt,
   amountOnly = false,
   prevSpendMap,
+  billingDay,
 }: {
   cat: BudgetCategory
   spent: number
   fmt: (n: number) => string
   amountOnly?: boolean
   prevSpendMap?: Map<string, number>
+  billingDay?: number
 }) {
+  const label = billingDay !== undefined ? `${cat.name} (${ordinal(billingDay)})` : cat.name
+
   if (amountOnly) {
     return (
-      <div className="flex justify-between">
-        <span className="text-caption text-ink">{cat.name}</span>
+      <div className="flex justify-between items-start">
+        <span className="text-caption text-ink">{label}</span>
         <span className="text-caption text-ink-48">{fmt(cat.monthlyTarget)}</span>
       </div>
     )
@@ -50,9 +60,9 @@ function BudgetRow({
 
   return (
     <div>
-      <div className="flex justify-between mb-1">
+      <div className="flex justify-between items-start mb-1">
         <span className="text-caption text-ink flex items-center">
-          {cat.name}
+          {label}
           <MoMBadge categoryId={cat.id} spent={spent} prevSpendMap={prevSpendMap} />
         </span>
         <span className={`text-caption text-ink-48${spent < 0 ? ' font-bold' : ''}`}>
@@ -69,7 +79,7 @@ function BudgetRow({
   )
 }
 
-export default function NeedsCategoryList({ categories, spentByCategory, fmt, loading = false, prevSpendMap }: Props) {
+export default function NeedsCategoryList({ categories, spentByCategory, fmt, loading = false, prevSpendMap, billingDayMap }: Props) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   const isOpen = (groupName: string) => expanded[groupName] ?? false
@@ -130,6 +140,7 @@ export default function NeedsCategoryList({ categories, spentByCategory, fmt, lo
                       fmt={fmt}
                       amountOnly={amountOnly}
                       prevSpendMap={prevSpendMap}
+                      billingDay={billingDayMap?.get(cat.id)}
                     />
                   ))}
                 </div>
@@ -147,6 +158,7 @@ export default function NeedsCategoryList({ categories, spentByCategory, fmt, lo
             fmt={fmt}
             amountOnly={isAmountOnlyCategory(cat)}
             prevSpendMap={prevSpendMap}
+            billingDay={billingDayMap?.get(cat.id)}
           />
         )
       })}

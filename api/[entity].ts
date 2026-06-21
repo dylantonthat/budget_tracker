@@ -40,6 +40,7 @@ async function handleCategories(req: VercelRequest, res: VercelResponse) {
           color: typeof body.color === 'string' ? body.color : '#0066cc',
           sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
           group: typeof body.group === 'string' ? body.group.trim() || null : null,
+          billingDay: typeof body.billingDay === 'number' ? body.billingDay : null,
         },
       })
       return res.status(201).json(category)
