@@ -8,7 +8,7 @@ import { chartAxisTick, chartTooltipStyle, chartTooltipLabelStyle } from '@/lib/
 import { useAnnualSummary } from '@/hooks/useAnnualSummary'
 import type { SavingsSnapshot, SavingsAccount, IncomeConfig, BudgetCategory, Transaction } from '@/types'
 import {
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer,
 } from 'recharts'
 
 const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
