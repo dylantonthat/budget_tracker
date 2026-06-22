@@ -53,9 +53,7 @@ export default function Transactions() {
 
   const refundMatches = matchRefunds(transactions)
   const transferCategoryId = categories.find((c) => c.name === 'Transfer')?.id
-  const expenseTransactions = transactions.filter(
-    (t) => t.totalAmount > 0 || (transferCategoryId && t.splits.some((s) => s.categoryId === transferCategoryId)) || t.isUserOverridden
-  )
+  const expenseTransactions = transactions
 
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
 

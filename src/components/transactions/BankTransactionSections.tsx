@@ -268,7 +268,7 @@ function TransactionRow({
   const handleSave = async () => {
     if (!onUpdate) return
     setSaving(true)
-    await onUpdate(tx.id, { splits })
+    await onUpdate(tx.id, { splits, isUserOverridden: true })
     setSaving(false)
     setExpanded(false)
   }
@@ -284,7 +284,7 @@ function TransactionRow({
 
   const addSplit = () => {
     const remaining = tx.totalAmount - splits.reduce((s, r) => s + (r.amount || 0), 0)
-    setSplits((prev) => [...prev, { categoryId: '', amount: Math.max(0, parseFloat(remaining.toFixed(2))) }])
+    setSplits((prev) => [...prev, { categoryId: '', amount: parseFloat(remaining.toFixed(2)) }])
   }
 
   const removeSplit = (i: number) => setSplits((prev) => prev.filter((_, idx) => idx !== i))
@@ -374,7 +374,7 @@ function TransactionRow({
             {splits.map((split, i) => (
               <div key={i} className="flex items-center gap-2">
                 <select
-                  className="input-editable text-caption w-48"
+                  className="input-editable text-caption w-40"
                   value={split.categoryId}
                   onChange={(e) => updateSplit(i, 'categoryId', e.target.value)}
                 >
@@ -389,6 +389,19 @@ function TransactionRow({
                     </optgroup>
                   ))}
                 </select>
+
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="input-editable text-caption w-24"
+                  value={split.amount !== 0 ? Math.abs(split.amount) : ''}
+                  placeholder="0.00"
+                  onChange={(e) => {
+                    const abs = parseFloat(e.target.value || '0')
+                    updateSplit(i, 'amount', tx.totalAmount < 0 ? -abs : abs)
+                  }}
+                />
 
                 {splits.length > 1 && (
                   <button
