@@ -189,7 +189,9 @@ async function upsertPlaidTransaction(
 ) {
   const { primary, detailed } = plaidCategories(tx)
   const merchant = tx.merchant_name || tx.name
-  const date = new Date(tx.date)
+  const rawDate = tx.authorized_date ?? tx.date
+  const [y, m, d] = rawDate.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
   const amount = tx.amount
 
   // Check if this transaction already exists and has been manually overridden

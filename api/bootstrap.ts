@@ -67,7 +67,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     prisma.savingsAccount.findMany({ orderBy: { sortOrder: 'asc' } }),
     prisma.transaction.findMany({
       where: {
-        reviewed: true,
         hidden: false,
         date: {
           gte: new Date(year, month - 1, 1),

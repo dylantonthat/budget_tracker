@@ -73,7 +73,7 @@ export default function Dashboard() {
   const donutData = categories
     .map((cat) => ({ name: cat.name, value: spentByCategory(cat.id), color: cat.color }))
     .filter((d) => d.value > 0)
-  const totalSpent = donutData.reduce((s, d) => s + d.value, 0)
+  const totalSpent = categories.reduce((s, c) => s + spentByCategory(c.id), 0)
 
 
   return (
