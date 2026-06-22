@@ -178,7 +178,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'DELETE') {
-    await prisma.transaction.update({ where: { id }, data: { hidden: true } })
+    await prisma.transaction.update({ where: { id }, data: { hidden: true, deletedAt: new Date() } })
     return res.status(204).end()
   }
 

@@ -79,6 +79,7 @@ model Transaction {
   reviewed               Boolean            @default(true)
   isUserOverridden       Boolean            @default(false)
   hidden                 Boolean            @default(false)
+  deletedAt              DateTime?
   createdAt              DateTime           @default(now())
 }
 

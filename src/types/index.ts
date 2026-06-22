@@ -72,6 +72,7 @@ export interface Transaction {
   reviewed?: boolean
   isUserOverridden?: boolean
   hidden?: boolean
+  deletedAt?: string | null
   createdAt: string
 }
 

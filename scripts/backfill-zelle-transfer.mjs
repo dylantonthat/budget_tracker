@@ -7,19 +7,19 @@ const P2P_KEYWORDS = ['zelle', 'venmo', 'paypal', 'cash app', 'cashapp']
 let transfer = await prisma.budgetCategory.findUnique({ where: { name: 'Transfer' } })
 if (!transfer) {
   const maxSort = await prisma.budgetCategory.aggregate({
-    where: { bucket: 'financial' },
+    where: { bucket: 'lifestyle' },
     _max: { sortOrder: true },
   })
   transfer = await prisma.budgetCategory.create({
     data: {
       name: 'Transfer',
-      bucket: 'financial',
+      bucket: 'lifestyle',
       monthlyTarget: 0,
       color: '#8e8e93',
       sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
     },
   })
-  console.log('Created "Transfer" category (financial bucket)')
+  console.log('Created "Transfer" category (lifestyle bucket)')
 }
 
 const txs = await prisma.transaction.findMany({
@@ -30,7 +30,7 @@ const txs = await prisma.transaction.findMany({
 })
 
 const toUpdate = txs.filter((tx) =>
-  tx.splits.some((s) => s.category.name !== 'Transfer')
+  tx.hidden || tx.splits.length === 0 || tx.splits.some((s) => s.category.name !== 'Transfer')
 )
 
 console.log(`P2P transactions: ${txs.length} found, ${toUpdate.length} need reclassification`)
@@ -43,7 +43,7 @@ for (const tx of toUpdate) {
     }),
     prisma.transaction.update({
       where: { id: tx.id },
-      data: { reviewed: true },
+      data: { reviewed: true, hidden: false },
     }),
   ])
 }

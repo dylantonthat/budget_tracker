@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import AppleCard from '@/components/ui/AppleCard'
 import AppleButton from '@/components/ui/AppleButton'
+import AppleConfirmDialog from '@/components/ui/AppleConfirmDialog'
 import InstitutionLogo from '@/components/ui/InstitutionLogo'
 import type { Transaction, BudgetCategory, PlaidItem } from '@/types'
 
@@ -252,6 +253,7 @@ function TransactionRow({
   refund?: Transaction
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [splits, setSplits] = useState<SplitRow[]>(() =>
     tx.splits.length > 0
       ? tx.splits.map((s) => ({ categoryId: s.categoryId, amount: s.amount }))
@@ -333,13 +335,21 @@ function TransactionRow({
           )}
           {onDelete && (
             <button
-              onClick={(e) => { e.stopPropagation(); onDelete(tx.id) }}
+              onClick={(e) => { e.stopPropagation(); setConfirmDelete(true) }}
               className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-ink-48 hover:text-status-red transition-all text-lg min-w-[44px] min-h-[44px] flex items-center justify-center"
               aria-label="Delete transaction"
             >
               ×
             </button>
           )}
+          <AppleConfirmDialog
+            open={confirmDelete}
+            title="Delete transaction?"
+            message={`"${tx.merchant}" will be held for 7 days before permanent deletion.`}
+            confirmLabel="Delete"
+            onConfirm={() => { setConfirmDelete(false); onDelete!(tx.id) }}
+            onCancel={() => setConfirmDelete(false)}
+          />
         </div>
       </div>
 

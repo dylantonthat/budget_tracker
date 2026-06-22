@@ -54,7 +54,7 @@ export default function Transactions() {
   const refundMatches = matchRefunds(transactions)
   const transferCategoryId = categories.find((c) => c.name === 'Transfer')?.id
   const expenseTransactions = transactions.filter(
-    (t) => t.totalAmount > 0 || (transferCategoryId && t.splits.some((s) => s.categoryId === transferCategoryId))
+    (t) => t.totalAmount > 0 || (transferCategoryId && t.splits.some((s) => s.categoryId === transferCategoryId)) || t.isUserOverridden
   )
 
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
@@ -298,6 +298,9 @@ export default function Transactions() {
                     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(n))
                   const dateStr = new Date(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
                   const category = tx.splits[0]?.category?.name ?? ''
+                  const daysLeft = tx.deletedAt
+                    ? Math.max(0, 7 - Math.floor((Date.now() - new Date(tx.deletedAt).getTime()) / (1000 * 60 * 60 * 24)))
+                    : 7
                   return (
                     <div
                       key={tx.id}
@@ -307,9 +310,9 @@ export default function Transactions() {
                         <span className="text-fine-print text-ink-48 shrink-0">{dateStr}</span>
                         <div className="min-w-0">
                           <p className="text-body-apple text-ink font-medium truncate">{tx.merchant}</p>
-                          {category && (
-                            <p className="text-fine-print text-ink-48">{category}</p>
-                          )}
+                          <p className="text-fine-print text-ink-48">
+                            {category && `${category} · `}Deleted in {daysLeft}d
+                          </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0 ml-4">
