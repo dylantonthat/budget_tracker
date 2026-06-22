@@ -25,6 +25,7 @@ export default function Transactions() {
     month: now.getMonth() + 1,
   })
   const [reviewOpen, setReviewOpen] = useState(true)
+  const [deletedOpen, setDeletedOpen] = useState(false)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [conflictPrompt, setConflictPrompt] = useState<{
@@ -38,6 +39,7 @@ export default function Transactions() {
   const transactionBounds = useTransactionBounds()
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
   const { transactions: unreviewed, update: updateUnreviewed, refetch: refetchUnreviewed } = useTransactions(year, month, false)
+  const { transactions: deleted, restore, refetch: refetchDeleted } = useTransactions(year, month, undefined, true)
   const { categories } = useCategories()
   const { statusLabel, refresh } = usePlaidSync(refetch)
 
@@ -101,6 +103,16 @@ export default function Transactions() {
   const handleDismiss = async (id: string) => {
     await updateUnreviewed(id, { reviewed: true } as Parameters<typeof updateUnreviewed>[1])
     await Promise.all([refetch(), refetchUnreviewed()])
+  }
+
+  const handleDelete = async (id: string) => {
+    await remove(id)
+    refetchDeleted()
+  }
+
+  const handleRestore = async (id: string) => {
+    await restore(id)
+    await Promise.all([refetch(), refetchDeleted()])
   }
 
   return (
@@ -242,7 +254,7 @@ export default function Transactions() {
           transactions={typeFiltered}
           categories={categories}
           loading={loading}
-          onDelete={remove}
+          onDelete={handleDelete}
           onUpdate={update}
           refundMatches={refundMatches}
           availableCategories={availableCategories}
@@ -258,6 +270,66 @@ export default function Transactions() {
             Settings → Connected Banks
           </Link>
         </p>
+      )}
+
+      {deleted.length > 0 && (
+        <FadeInView>
+          <div className="mt-10">
+            <button
+              className="flex items-center gap-2 mb-3"
+              onClick={() => setDeletedOpen((v) => !v)}
+            >
+              <span
+                className="text-ink-48 text-sm transition-transform duration-150"
+                style={{ display: 'inline-block', transform: deletedOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}
+              >
+                ›
+              </span>
+              <h2 className="text-tagline text-ink-48 font-semibold">Deleted</h2>
+              <span className="text-caption bg-divider text-ink-48 px-2 py-0.5 rounded-full font-semibold">
+                {deleted.length}
+              </span>
+            </button>
+
+            {deletedOpen && (
+              <div className="flex flex-col gap-2">
+                {deleted.map((tx) => {
+                  const fmt = (n: number) =>
+                    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(n))
+                  const dateStr = new Date(tx.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                  const category = tx.splits[0]?.category?.name ?? ''
+                  return (
+                    <div
+                      key={tx.id}
+                      className="flex items-center justify-between px-4 py-3 rounded-xl bg-surface-tile-1 border border-divider opacity-60"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-fine-print text-ink-48 shrink-0">{dateStr}</span>
+                        <div className="min-w-0">
+                          <p className="text-body-apple text-ink font-medium truncate">{tx.merchant}</p>
+                          {category && (
+                            <p className="text-fine-print text-ink-48">{category}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0 ml-4">
+                        <span className={`text-body-apple font-semibold ${tx.totalAmount < 0 ? 'text-kpi-green-text' : 'text-ink'}`}>
+                          {tx.totalAmount < 0 ? '-' : ''}{fmt(tx.totalAmount)}
+                        </span>
+                        <button
+                          onClick={() => handleRestore(tx.id)}
+                          className="text-caption text-apple-blue hover:underline"
+                        >
+                          Restore
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </FadeInView>
       )}
     </div>
   )

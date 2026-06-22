@@ -71,6 +71,7 @@ export interface Transaction {
   pending?: boolean
   reviewed?: boolean
   isUserOverridden?: boolean
+  hidden?: boolean
   createdAt: string
 }
 

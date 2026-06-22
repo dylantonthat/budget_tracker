@@ -68,6 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     prisma.transaction.findMany({
       where: {
         reviewed: true,
+        hidden: false,
         date: {
           gte: new Date(year, month - 1, 1),
           lt: new Date(year, month, 1),

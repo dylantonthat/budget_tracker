@@ -78,6 +78,7 @@ model Transaction {
   pending                Boolean            @default(false)
   reviewed               Boolean            @default(true)
   isUserOverridden       Boolean            @default(false)
+  hidden                 Boolean            @default(false)
   createdAt              DateTime           @default(now())
 }
 

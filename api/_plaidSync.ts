@@ -364,7 +364,7 @@ export async function applyKeywordRulesToExistingTransactions(): Promise<number>
   const categoryLookup = new Map(categories.map((c) => [c.name, c.id]))
 
   const unreviewed = await prisma.transaction.findMany({
-    where: { reviewed: false, isUserOverridden: false },
+    where: { reviewed: false, isUserOverridden: false, hidden: false },
     select: { id: true, merchant: true, totalAmount: true },
   })
 

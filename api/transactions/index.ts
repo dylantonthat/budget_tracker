@@ -6,12 +6,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireAuth(req, res)) return
 
   if (req.method === 'GET') {
-    const { year, month, reviewed, bounds } = req.query
+    const { year, month, reviewed, bounds, hidden } = req.query
 
     if (bounds === 'true') {
       const [earliest, latest] = await Promise.all([
-        prisma.transaction.findFirst({ orderBy: { date: 'asc' }, select: { date: true } }),
-        prisma.transaction.findFirst({ orderBy: { date: 'desc' }, select: { date: true } }),
+        prisma.transaction.findFirst({ where: { hidden: false }, orderBy: { date: 'asc' }, select: { date: true } }),
+        prisma.transaction.findFirst({ where: { hidden: false }, orderBy: { date: 'desc' }, select: { date: true } }),
       ])
       return res.status(200).json({
         min: earliest?.date ?? null,
@@ -19,7 +19,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       })
     }
 
-    const where: Record<string, unknown> = {}
+    const where: Record<string, unknown> = { hidden: hidden === 'true' ? true : false }
 
     if (year && month) {
       const y = parseInt(year as string)
@@ -52,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'merchantString and categoryId are required' })
       }
       const transactions = await prisma.transaction.findMany({
-        where: { merchant: merchantString },
+        where: { merchant: merchantString, hidden: false },
         select: { id: true, totalAmount: true },
       })
       for (const tx of transactions) {

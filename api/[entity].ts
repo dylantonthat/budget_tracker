@@ -190,7 +190,7 @@ async function handleRollovers(req: VercelRequest, res: VercelResponse) {
     const [categories, transactions, existingRollovers] = await Promise.all([
       prisma.budgetCategory.findMany({ where: { isRollover: true } }),
       prisma.transaction.findMany({
-        where: { date: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) }, reviewed: true },
+        where: { date: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) }, reviewed: true, hidden: false },
         include: { splits: true },
       }),
       prisma.monthlyRollover.findMany({ where: { year, month: month - 1 } }),

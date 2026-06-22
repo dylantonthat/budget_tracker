@@ -17,7 +17,7 @@ async function handleAggregate(req: VercelRequest, res: VercelResponse) {
     })
     const categoryIds = [...new Set(categories.map((c) => c.id))]
     const transactions = await prisma.transaction.findMany({
-      where: { date: { gte: cutoff }, reviewed: true, splits: { some: { categoryId: { in: categoryIds } } } },
+      where: { date: { gte: cutoff }, reviewed: true, hidden: false, splits: { some: { categoryId: { in: categoryIds } } } },
       select: { date: true, splits: { where: { categoryId: { in: categoryIds } }, select: { amount: true } } },
     })
     const buckets = new Map<string, { year: number; month: number; total: number }>()
@@ -45,7 +45,7 @@ async function handleAggregate(req: VercelRequest, res: VercelResponse) {
     const categories = await prisma.budgetCategory.findMany({ select: { id: true, bucket: true } })
     const bucketById = new Map(categories.map((c) => [c.id, c.bucket]))
     const splits = await prisma.transactionSplit.findMany({
-      where: { transaction: { date: { gte: start, lt: end }, reviewed: true } },
+      where: { transaction: { date: { gte: start, lt: end }, reviewed: true, hidden: false } },
       select: { categoryId: true, amount: true, transaction: { select: { date: true } } },
     })
     type Row = { bucket: string; month: number; total: number }
@@ -66,7 +66,7 @@ async function handleAggregate(req: VercelRequest, res: VercelResponse) {
     const month = parseInt(req.query.month as string)
     if (!year || !month) return res.status(400).json({ error: 'year and month required' })
     const splits = await prisma.transactionSplit.findMany({
-      where: { transaction: { date: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) }, reviewed: true } },
+      where: { transaction: { date: { gte: new Date(year, month - 1, 1), lt: new Date(year, month, 1) }, reviewed: true, hidden: false } },
       select: { categoryId: true, amount: true },
     })
     const totals = new Map<string, number>()
@@ -130,7 +130,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       // Auto-apply to all other unreviewed transactions from the same merchant
       const otherUnreviewed = await prisma.transaction.findMany({
-        where: { merchant: transaction.merchant, reviewed: false, id: { not: id } },
+        where: { merchant: transaction.merchant, reviewed: false, hidden: false, id: { not: id } },
         select: { id: true, totalAmount: true },
       })
       for (const tx of otherUnreviewed) {
@@ -149,6 +149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         where: {
           merchant: transaction.merchant,
           reviewed: true,
+          hidden: false,
           id: { not: id },
           splits: { none: { categoryId: newCategoryId } },
         },
@@ -177,7 +178,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'DELETE') {
-    await prisma.transaction.delete({ where: { id } })
+    await prisma.transaction.update({ where: { id }, data: { hidden: true } })
     return res.status(204).end()
   }
 

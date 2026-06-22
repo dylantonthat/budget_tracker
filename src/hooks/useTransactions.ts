@@ -2,13 +2,13 @@ import { useState, useEffect, useCallback } from 'react'
 import type { Transaction, CategoryRuleMeta } from '@/types'
 import { cacheKeys, patchBootstrapCache, readCache, writeCache } from '@/lib/appCache'
 
-function transactionsKey(year?: number, month?: number, reviewed?: boolean) {
-  if (year && month) return cacheKeys.transactions(year, month, reviewed)
-  return cacheKeys.transactions(0, 0, reviewed)
+function transactionsKey(year?: number, month?: number, reviewed?: boolean, hidden?: boolean) {
+  const base = year && month ? cacheKeys.transactions(year, month, reviewed) : cacheKeys.transactions(0, 0, reviewed)
+  return hidden ? `${base}:hidden` : base
 }
 
-export function useTransactions(year?: number, month?: number, reviewed?: boolean) {
-  const key = year && month ? transactionsKey(year, month, reviewed) : null
+export function useTransactions(year?: number, month?: number, reviewed?: boolean, hidden?: boolean) {
+  const key = year && month ? transactionsKey(year, month, reviewed, hidden) : null
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
     key ? (readCache<Transaction[]>(key) ?? []) : []
   )
@@ -22,6 +22,7 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
     if (year) params.set('year', String(year))
     if (month) params.set('month', String(month))
     if (reviewed !== undefined) params.set('reviewed', String(reviewed))
+    if (hidden) params.set('hidden', 'true')
 
     const res = await fetch(`/api/transactions?${params}`)
     if (res.ok) {
@@ -30,7 +31,7 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
       if (key) writeCache(key, data)
     }
     setLoading(false)
-  }, [key, year, month, reviewed])
+  }, [key, year, month, reviewed, hidden])
 
   useEffect(() => {
     fetch_()
@@ -78,6 +79,17 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
     updateList((prev) => prev.filter((t) => t.id !== id))
   }
 
+  const restore = async (id: string) => {
+    const res = await fetch(`/api/transactions/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hidden: false }),
+    })
+    if (res.ok) {
+      updateList((prev) => prev.filter((t) => t.id !== id))
+    }
+  }
+
   const spentByCategory = (categoryId: string) =>
     transactions
       .filter((t) => t.reviewed !== false)
@@ -85,5 +97,5 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
       .filter((s) => s.categoryId === categoryId)
       .reduce((sum, s) => sum + s.amount, 0)
 
-  return { transactions, loading, add, update, remove, spentByCategory, refetch: fetch_ }
+  return { transactions, loading, add, update, remove, restore, spentByCategory, refetch: fetch_ }
 }
