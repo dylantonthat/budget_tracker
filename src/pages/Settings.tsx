@@ -15,7 +15,7 @@ const BANK_LOGOS = [
   { src: '/logos/chase.jpg',      alt: 'Chase' },
   { src: '/logos/amex.jpeg',      alt: 'American Express' },
   { src: '/logos/discover.png',   alt: 'Discover' },
-  { src: '/logos/fidelity.png',   alt: 'Fidelity' },
+  { src: '/logos/barclays.png',   alt: 'Barclays' },
   { src: '/logos/robinhood.jpg',  alt: 'Robinhood' },
 ]
 
@@ -59,7 +59,7 @@ const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     icon: (
       <div className="flex -space-x-1.5">
         {[
-          { src: '/logos/fidelity.png',   alt: 'Fidelity' },
+          { src: '/logos/barclays.png',   alt: 'Barclays' },
           { src: '/logos/robinhood.jpg',  alt: 'Robinhood' },
           { src: '/logos/wellsfargo.png', alt: 'Wells Fargo' },
         ].map((logo) => (

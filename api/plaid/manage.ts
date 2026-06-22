@@ -12,6 +12,7 @@ const INSTITUTION_PLAID_KEY_MAP: Array<{
   plaidKey: string
   accountFilter?: (acct: AccountBase) => boolean
 }> = [
+  { keywords: ['barclays'], plaidKey: 'barclays' },
   { keywords: ['wells fargo', 'wellsfargo', 'platypus'], plaidKey: 'wells_fargo' },
   { keywords: ['chase', 'jpmorgan'],                     plaidKey: 'chase' },
   { keywords: ['amex', 'american express'],              plaidKey: 'amex' },

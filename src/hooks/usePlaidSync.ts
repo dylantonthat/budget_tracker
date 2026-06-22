@@ -25,6 +25,20 @@ export function usePlaidSync(onComplete?: () => void) {
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
 
+  useEffect(() => {
+    fetch('/api/plaid/manage')
+      .then((r) => r.ok ? r.json() : null)
+      .then((items: Array<{ lastSynced: string | null }> | null) => {
+        if (!items) return
+        const latest = items.reduce<string | null>((max, item) => {
+          if (!item.lastSynced) return max
+          return !max || item.lastSynced > max ? item.lastSynced : max
+        }, null)
+        if (latest) setLastSynced(latest)
+      })
+      .catch(() => {})
+  }, [])
+
   const sync = useCallback(async (force = false) => {
     setStatus('syncing')
     try {
@@ -42,10 +56,6 @@ export function usePlaidSync(onComplete?: () => void) {
       setStatus('error')
     }
   }, [])
-
-  useEffect(() => {
-    sync(false)
-  }, [sync])
 
   const statusLabel =
     status === 'syncing'

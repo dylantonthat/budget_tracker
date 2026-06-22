@@ -111,7 +111,7 @@ export default function Dashboard() {
             <AppleCard glass className="flex-1 flex flex-col">
               <div className="flex items-center justify-between mb-3 flex-shrink-0">
                 <p className="text-fine-print text-ink-80 font-semibold uppercase tracking-wide">
-                  {savingsTab === 'balances' ? 'Savings Balances' : 'Emergency Fund'}
+                  {savingsTab === 'balances' ? 'Savings Balances' : 'Barclays'}
                 </p>
                 <div className="flex items-center gap-0.5 bg-ink/8 rounded-full p-0.5">
                   {(['balances', 'emergency'] as const).map((t) => (

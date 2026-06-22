@@ -286,7 +286,7 @@ async function handleSavings(req: VercelRequest, res: VercelResponse) {
     const efRow = await prisma.savingsAccountBalance.findFirst({ where: { snapshotId: updated.id, account: { role: 'emergency_fund' } } })
     const efBalance = efRow?.balance ?? 0
     if (efBalance >= efTarget && !updated.efCapReached) {
-      const ef = await prisma.budgetCategory.findFirst({ where: { name: 'Emergency Fund' } })
+      const ef = await prisma.budgetCategory.findFirst({ where: { name: 'Barclays' } })
       const brokerage = await prisma.budgetCategory.findFirst({ where: { name: 'Brokerage' } })
       await Promise.all([
         ef && prisma.budgetCategory.update({ where: { id: ef.id }, data: { monthlyTarget: 0 } }),

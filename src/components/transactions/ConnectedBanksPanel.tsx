@@ -1,17 +1,18 @@
 import AppleButton from '@/components/ui/AppleButton'
+import AppleConfirmDialog from '@/components/ui/AppleConfirmDialog'
 import InstitutionLogo from '@/components/ui/InstitutionLogo'
 import type { PlaidItem } from '@/types'
 import { useCallback, useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
 
-type BankSlug = 'wells_fargo' | 'chase' | 'amex' | 'discover' | 'fidelity' | 'robinhood'
+type BankSlug = 'wells_fargo' | 'chase' | 'amex' | 'discover' | 'barclays' | 'robinhood'
 
-const SPENDING_BANKS: Array<{ slug: BankSlug; name: string; keywords: string[]; product: 'transactions' | 'investments' }> = [
+const SPENDING_BANKS: Array<{ slug: BankSlug; name: string; keywords: string[]; product: 'transactions' | 'investments' | 'savings' | 'savings' }> = [
   { slug: 'wells_fargo', name: 'Wells Fargo', keywords: ['wells fargo', 'platypus'], product: 'transactions' },
   { slug: 'chase',       name: 'Chase',         keywords: ['chase', 'jpmorgan'],       product: 'transactions' },
   { slug: 'amex',        name: 'American Express', keywords: ['amex', 'american express'],product: 'transactions' },
   { slug: 'discover',    name: 'Discover',      keywords: ['discover'],                product: 'transactions' },
-  { slug: 'fidelity',    name: 'Fidelity',      keywords: ['fidelity'],                product: 'investments' },
+  { slug: 'barclays',    name: 'Barclays',      keywords: ['barclays'],                product: 'savings' as const },
   { slug: 'robinhood',   name: 'Robinhood',     keywords: ['robinhood'],               product: 'investments' },
 ]
 
@@ -60,6 +61,7 @@ export default function ConnectedBanksPanel() {
   }, [])
 
   const [resyncingAll, setResyncingAll] = useState(false)
+  const [confirmResync, setConfirmResync] = useState(false)
 
   const refreshNow = async () => {
     setRefreshing(true)
@@ -101,9 +103,17 @@ export default function ConnectedBanksPanel() {
         </p>
         {allItems.length > 0 && (
           <div className="flex gap-2">
-            <AppleButton size="sm" variant="ghost" onClick={resyncAllHistory} loading={resyncingAll}>
+            <AppleButton size="sm" variant="ghost" onClick={() => setConfirmResync(true)} loading={resyncingAll}>
               Resync all history
             </AppleButton>
+            <AppleConfirmDialog
+              open={confirmResync}
+              title="Resync all history?"
+              message="This resets the sync cursor and re-fetches your entire transaction history from scratch. Existing transactions won't be duplicated, but it may take a moment to complete."
+              confirmLabel="Resync"
+              onConfirm={() => { setConfirmResync(false); resyncAllHistory() }}
+              onCancel={() => setConfirmResync(false)}
+            />
             <AppleButton size="sm" variant="ghost" onClick={refreshNow} loading={refreshing}>
               Refresh now
             </AppleButton>
@@ -173,7 +183,7 @@ function BankCard({
 }: {
   bankName: string
   bankSlug: BankSlug
-  product: 'transactions' | 'investments'
+  product: 'transactions' | 'investments' | 'savings'
   item?: PlaidItem
   loading: boolean
   onConnect: () => void
@@ -247,7 +257,7 @@ function PlaidLinkButton({
   onExit,
   loading,
 }: {
-  product: 'transactions' | 'investments'
+  product: 'transactions' | 'investments' | 'savings'
   bank?: BankSlug
   label: string
   onSuccess: () => void

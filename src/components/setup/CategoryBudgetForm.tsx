@@ -17,7 +17,7 @@ const COLOR_PRESETS = [
   '#5856d6', '#34c759', '#ff9f0a', '#636366', '#0066cc', '#ff3b30', '#af52de', '#5ac8fa',
 ]
 
-const SPECIAL_CATEGORIES = ['Emergency Fund', 'Robinhood']
+const SPECIAL_CATEGORIES = ['Barclays', 'Robinhood']
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)

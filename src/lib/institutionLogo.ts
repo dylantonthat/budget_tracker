@@ -4,6 +4,7 @@ const LOGO_MAP: Array<{ keywords: string[]; path: string }> = [
   { keywords: ['american express', 'amex'], path: '/logos/amex.jpeg' },
   { keywords: ['discover'], path: '/logos/discover.png' },
   { keywords: ['fidelity'], path: '/logos/fidelity.png' },
+  { keywords: ['barclays'], path: '/logos/barclays.png' },
   { keywords: ['robinhood'], path: '/logos/robinhood.jpg' },
   { keywords: ['rsu', 'equity', 'vested'], path: '/logos/company.png' },
   { keywords: ['emergency', 'savings'], path: '/logos/savings.png' },

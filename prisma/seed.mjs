@@ -54,8 +54,20 @@ async function main() {
   for (const name of budget.removeCategories ?? []) {
     const existing = await prisma.budgetCategory.findUnique({ where: { name } })
     if (existing) {
-      await prisma.budgetCategory.delete({ where: { name } })
-      console.log(`Removed category: ${name}`)
+      try {
+        await prisma.budgetCategory.delete({ where: { name } })
+        console.log(`Removed category: ${name}`)
+      } catch {
+        console.log(`Skipped removing category "${name}" — still referenced by transactions`)
+      }
+    }
+  }
+
+  for (const { from, to } of budget.renameCategories ?? []) {
+    const existing = await prisma.budgetCategory.findUnique({ where: { name: from } })
+    if (existing) {
+      await prisma.budgetCategory.update({ where: { id: existing.id }, data: { name: to } })
+      console.log(`Renamed category: ${from} → ${to}`)
     }
   }
 
@@ -75,19 +87,66 @@ async function main() {
     })
   }
 
-  const existingSnapshot = await prisma.savingsSnapshot.findUnique({
+  for (const name of savings.removeAccounts ?? []) {
+    const existing = await prisma.savingsAccount.findUnique({ where: { name } })
+    if (existing) {
+      await prisma.savingsAccountBalance.deleteMany({ where: { accountId: existing.id } })
+      await prisma.savingsAccount.delete({ where: { id: existing.id } })
+      console.log(`Removed savings account: ${name}`)
+    }
+  }
+
+  for (const account of savings.accounts) {
+    const existing = account.role
+      ? await prisma.savingsAccount.findFirst({ where: { role: account.role } })
+      : await prisma.savingsAccount.findUnique({ where: { name: account.name } })
+
+    if (existing) {
+      await prisma.savingsAccount.update({
+        where: { id: existing.id },
+        data: {
+          name: account.name,
+          hint: account.hint ?? null,
+          sortOrder: account.sortOrder,
+          role: account.role ?? null,
+          plaidKey: account.plaidKey ?? null,
+        },
+      })
+    } else {
+      await prisma.savingsAccount.create({
+        data: {
+          name: account.name,
+          hint: account.hint ?? null,
+          sortOrder: account.sortOrder,
+          role: account.role ?? null,
+          plaidKey: account.plaidKey ?? null,
+        },
+      })
+    }
+  }
+
+  let snapshot = await prisma.savingsSnapshot.findUnique({
     where: { year_month: { year: currentYear, month: currentMonth } },
   })
-  if (!existingSnapshot) {
-    await prisma.savingsSnapshot.create({
-      data: {
-        year: currentYear,
-        month: currentMonth,
-        ...savings,
-        efCapReached: false,
-      },
+
+  if (!snapshot) {
+    snapshot = await prisma.savingsSnapshot.create({
+      data: { year: currentYear, month: currentMonth, efCapReached: false },
     })
     console.log('Created savings snapshot for current month')
+  }
+
+  const accountRecords = await prisma.savingsAccount.findMany()
+  const accountByName = Object.fromEntries(accountRecords.map((a) => [a.name, a]))
+
+  for (const [name, balance] of Object.entries(savings.balances)) {
+    const account = accountByName[name]
+    if (!account) continue
+    await prisma.savingsAccountBalance.upsert({
+      where: { snapshotId_accountId: { snapshotId: snapshot.id, accountId: account.id } },
+      update: {},
+      create: { snapshotId: snapshot.id, accountId: account.id, balance },
+    })
   }
 
   const cats = await prisma.budgetCategory.findMany()

@@ -1,5 +1,6 @@
 {
   "rules": [
+    { "keyword": "barclays", "category": "Barclays" },
     { "keyword": "lyft", "category": "Transport" },
     { "keyword": "lime", "category": "Transport" },
     { "keyword": "njt", "category": "Transport" },

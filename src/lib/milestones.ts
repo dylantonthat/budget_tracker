@@ -15,7 +15,7 @@ export function checkEmergencyFundMilestone(
   const target = computeEFTarget(needsMonthlyTotal)
   const efBalance = balanceForRole(snapshot, 'emergency_fund')
   if (efBalance >= target && !snapshot.efCapReached) {
-    const ef = categories.find((c) => c.name === 'Emergency Fund')
+    const ef = categories.find((c) => c.name === 'Barclays')
     const brokerage = categories.find((c) => c.name === 'Robinhood')
     if (ef) updateCategory(ef.id, { monthlyTarget: 0 })
     if (brokerage)

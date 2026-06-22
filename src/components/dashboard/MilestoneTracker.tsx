@@ -39,7 +39,7 @@ export default function MilestoneTracker({ snapshot, needsTotal, loading = false
 
   const content = (
     <>
-      {!bare && <p className="text-body-strong text-ink mb-4">Emergency Fund</p>}
+      {!bare && <p className="text-body-strong text-ink mb-4">Barclays</p>}
 
       <div className="flex items-center gap-6">
         <div className="relative w-[100px] h-[100px] flex-shrink-0">

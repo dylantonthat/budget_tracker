@@ -89,8 +89,12 @@ async function main() {
   for (const name of budget.removeCategories ?? []) {
     const existing = await prisma.budgetCategory.findUnique({ where: { name } })
     if (existing) {
-      await prisma.budgetCategory.delete({ where: { name } })
-      console.log(`Removed category: ${name}`)
+      try {
+        await prisma.budgetCategory.delete({ where: { name } })
+        console.log(`Removed category: ${name}`)
+      } catch {
+        console.log(`Skipped removing category "${name}" — still referenced by transactions`)
+      }
     }
   }
 
@@ -111,22 +115,32 @@ async function main() {
   }
 
   for (const account of savings.accounts) {
-    await prisma.savingsAccount.upsert({
-      where: { name: account.name },
-      update: {
-        hint: account.hint ?? null,
-        sortOrder: account.sortOrder,
-        role: account.role ?? null,
-        plaidKey: account.plaidKey ?? null,
-      },
-      create: {
-        name: account.name,
-        hint: account.hint ?? null,
-        sortOrder: account.sortOrder,
-        role: account.role ?? null,
-        plaidKey: account.plaidKey ?? null,
-      },
-    })
+    const existing = account.role
+      ? await prisma.savingsAccount.findFirst({ where: { role: account.role } })
+      : await prisma.savingsAccount.findUnique({ where: { name: account.name } })
+
+    if (existing) {
+      await prisma.savingsAccount.update({
+        where: { id: existing.id },
+        data: {
+          name: account.name,
+          hint: account.hint ?? null,
+          sortOrder: account.sortOrder,
+          role: account.role ?? null,
+          plaidKey: account.plaidKey ?? null,
+        },
+      })
+    } else {
+      await prisma.savingsAccount.create({
+        data: {
+          name: account.name,
+          hint: account.hint ?? null,
+          sortOrder: account.sortOrder,
+          role: account.role ?? null,
+          plaidKey: account.plaidKey ?? null,
+        },
+      })
+    }
   }
 
   const accountRecords = await prisma.savingsAccount.findMany()
