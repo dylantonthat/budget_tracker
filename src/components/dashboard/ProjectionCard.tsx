@@ -57,11 +57,11 @@ export default function ProjectionCard({ snapshot, accounts, income, categories,
 
   const { data: annualData, loading: annualLoading } = useAnnualSummary(year)
 
-  const buckets = ['needs', 'lifestyle', 'financial'] as const
+  const buckets = ['needs', 'lifestyle'] as const
   const ytdChartData = MONTH_LABELS.slice(0, currentMonth).map((label, i) => {
     const mo = i + 1
     const row = (bucket: string) => annualData.find((d) => d.bucket === bucket && d.month === mo)?.total ?? 0
-    return { month: label, needs: row('needs'), lifestyle: row('lifestyle'), financial: row('financial') }
+    return { month: label, needs: row('needs'), lifestyle: row('lifestyle') }
   })
   const ytdByBucket = buckets.map((bucket) => {
     const spent = annualData.filter((d) => d.bucket === bucket).reduce((s, d) => s + d.total, 0)
@@ -153,7 +153,7 @@ export default function ProjectionCard({ snapshot, accounts, income, categories,
           ) : (
             <div className="flex-1 min-h-0">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={ytdChartData} barSize={10} barGap={2}>
+                <LineChart data={ytdChartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-divider)" vertical={false} />
                   <XAxis dataKey="month" tick={chartAxisTick} axisLine={false} tickLine={false} />
                   <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} width={38} />
@@ -163,13 +163,13 @@ export default function ProjectionCard({ snapshot, accounts, income, categories,
                     labelStyle={chartTooltipLabelStyle}
                   />
                   {buckets.map((bucket) => (
-                    <Bar key={bucket} dataKey={bucket} fill={BUCKET_COLORS[bucket]} radius={[2, 2, 0, 0]} />
+                    <Line key={bucket} type="monotone" dataKey={bucket} stroke={BUCKET_COLORS[bucket]} strokeWidth={2} dot={{ r: 3, fill: BUCKET_COLORS[bucket] }} activeDot={{ r: 5 }} />
                   ))}
-                </BarChart>
+                </LineChart>
               </ResponsiveContainer>
             </div>
           )}
-          <div className="flex-shrink-0 mt-5 grid grid-cols-3 gap-3 border-t border-hairline pt-4">
+          <div className="flex-shrink-0 mt-5 grid grid-cols-2 gap-3 border-t border-hairline pt-4">
             {ytdByBucket.map(({ bucket, spent, ytdBudget, delta }) => (
               <div key={bucket}>
                 <div className="flex items-center gap-1.5 mb-1">

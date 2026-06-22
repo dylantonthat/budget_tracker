@@ -2,19 +2,10 @@ import AppleCard from '@/components/ui/AppleCard'
 import { useAnnualSummary } from '@/hooks/useAnnualSummary'
 import { chartAxisTick, chartTooltipLabelStyle, chartTooltipStyle } from '@/lib/chartTheme'
 import type { BudgetCategory } from '@/types'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-const BUCKET_COLORS: Record<string, string> = {
-  needs: '#0a84ff',
-  lifestyle: '#ff9f0a',
-  financial: '#30d158',
-}
-const BUCKET_LABELS: Record<string, string> = {
-  needs: 'Needs',
-  lifestyle: 'Lifestyle',
-  financial: 'Financial',
-}
+const COLORS = { needs: '#0a84ff', lifestyle: '#ff9f0a' }
 
 interface Props {
   year: number
@@ -31,49 +22,59 @@ export default function AnnualSummaryCard({ year, categories, currentMonth }: Pr
   const chartData = MONTH_LABELS.slice(0, currentMonth).map((label, i) => {
     const month = i + 1
     const row = (bucket: string) => data.find((d) => d.bucket === bucket && d.month === month)?.total ?? 0
-    return { month: label, needs: row('needs'), lifestyle: row('lifestyle'), financial: row('financial') }
+    return { month: label, needs: row('needs'), lifestyle: row('lifestyle') }
   })
 
-  const buckets = ['needs', 'lifestyle', 'financial'] as const
-  const monthsElapsed = currentMonth
+  const buckets = ['needs', 'lifestyle'] as const
 
   const ytdByBucket = buckets.map((bucket) => {
     const spent = data.filter((d) => d.bucket === bucket).reduce((s, d) => s + d.total, 0)
     const budgetPerMonth = categories.filter((c) => c.bucket === bucket).reduce((s, c) => s + c.monthlyTarget, 0)
-    const ytdBudget = budgetPerMonth * monthsElapsed
-    return { bucket, spent, budgetPerMonth, ytdBudget, delta: ytdBudget - spent }
+    const ytdBudget = budgetPerMonth * currentMonth
+    const delta = ytdBudget - spent
+    return { bucket, spent, ytdBudget, delta }
   })
 
   return (
     <AppleCard>
-      <h2 className="text-tagline text-ink font-semibold mb-4">{year} Year to Date</h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-tagline text-ink font-semibold">{year} Year to Date</h2>
+        <div className="flex items-center gap-4">
+          {buckets.map((b) => (
+            <div key={b} className="flex items-center gap-1.5">
+              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS[b] }} />
+              <span className="text-fine-print text-ink-48 capitalize">{b}</span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {loading ? (
         <div className="h-48 animate-pulse bg-ink/5 rounded-lg" />
       ) : (
         <ResponsiveContainer width="100%" height={200}>
-          <BarChart data={chartData} barSize={10} barGap={2}>
+          <LineChart data={chartData}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-divider)" vertical={false} />
             <XAxis dataKey="month" tick={chartAxisTick} axisLine={false} tickLine={false} />
             <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} width={38} />
             <Tooltip
-              formatter={(value: number, name: string) => [fmt(value), BUCKET_LABELS[name] ?? name]}
+              formatter={(value: number, name: string) => [fmt(value), name === 'needs' ? 'Needs' : 'Lifestyle']}
               contentStyle={chartTooltipStyle}
               labelStyle={chartTooltipLabelStyle}
             />
-            {buckets.map((bucket) => (
-              <Bar key={bucket} dataKey={bucket} fill={BUCKET_COLORS[bucket]} radius={[2, 2, 0, 0]} />
+            {buckets.map((b) => (
+              <Line key={b} type="monotone" dataKey={b} stroke={COLORS[b]} strokeWidth={2} dot={{ r: 3, fill: COLORS[b] }} activeDot={{ r: 5 }} />
             ))}
-          </BarChart>
+          </LineChart>
         </ResponsiveContainer>
       )}
 
-      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-hairline pt-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-hairline pt-4">
         {ytdByBucket.map(({ bucket, spent, ytdBudget, delta }) => (
           <div key={bucket}>
             <div className="flex items-center gap-1.5 mb-1">
-              <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: BUCKET_COLORS[bucket] }} />
-              <p className="text-fine-print text-ink-48 uppercase tracking-wide">{BUCKET_LABELS[bucket]}</p>
+              <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[bucket] }} />
+              <p className="text-fine-print text-ink-48 uppercase tracking-wide capitalize">{bucket}</p>
             </div>
             <p className="text-caption-strong font-semibold text-ink">{fmt(spent)}</p>
             <p className="text-fine-print text-ink-48">of {fmt(ytdBudget)}</p>

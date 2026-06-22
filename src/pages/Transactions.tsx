@@ -242,7 +242,6 @@ export default function Transactions() {
           transactions={typeFiltered}
           categories={categories}
           loading={loading}
-          refundMatches={refundMatches}
         />
       </FadeInView>
 

@@ -69,7 +69,7 @@ export default function SafeToSpendWidget({
         </div>
         <span className="text-body-strong font-semibold text-muted/50 pb-1 flex-shrink-0" aria-hidden>−</span>
         <div className="flex-shrink-0">
-          <p className="text-fine-print text-muted mb-1.5">Fixed Costs</p>
+          <p className="text-fine-print text-muted mb-1.5">Needs</p>
           <p className="text-body-strong font-semibold text-white">{fmt(needsTotal + financialTotal)}</p>
         </div>
         <span className="text-body-strong font-semibold text-muted/50 pb-1 flex-shrink-0" aria-hidden>−</span>

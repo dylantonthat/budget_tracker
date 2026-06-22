@@ -50,6 +50,7 @@ export const cacheKeys = {
   savingsAccounts: () => 'savingsAccounts',
   transactions: (year: number, month: number, reviewed?: boolean) =>
     `transactions:${year}:${month}:${reviewed ?? 'all'}`,
+  annualSummary: (year: number) => `annualSummary:${year}`,
   bootstrap: (year: number, month: number) => `bootstrap:${year}:${month}`,
 }
 

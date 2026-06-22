@@ -74,14 +74,7 @@ export default function Dashboard() {
     .map((cat) => ({ name: cat.name, value: spentByCategory(cat.id), color: cat.color }))
     .filter((d) => d.value > 0)
 
-  const transferCategoryId = categories.find((c) => c.name === 'Transfer')?.id
-  const grossSpent = transactions.filter((t) => t.totalAmount > 0).reduce((s, t) => s + t.totalAmount, 0)
-  const transferReceived = transferCategoryId
-    ? transactions
-        .filter((t) => t.totalAmount < 0 && t.splits.some((s) => s.categoryId === transferCategoryId))
-        .reduce((s, t) => s + Math.abs(t.totalAmount), 0)
-    : 0
-  const totalSpent = grossSpent - transferReceived
+  const totalSpent = transactions.reduce((s, t) => s + t.totalAmount, 0)
 
 
   return (
