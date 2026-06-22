@@ -52,7 +52,6 @@ export default function Transactions() {
     year === now.getFullYear() && month === now.getMonth() + 1
 
   const refundMatches = matchRefunds(transactions)
-  const transferCategoryId = categories.find((c) => c.name === 'Transfer')?.id
   const expenseTransactions = transactions
 
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
