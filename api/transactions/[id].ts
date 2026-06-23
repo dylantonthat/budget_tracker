@@ -45,7 +45,7 @@ async function handleAggregate(req: VercelRequest, res: VercelResponse) {
     const categories = await prisma.budgetCategory.findMany({ select: { id: true, bucket: true } })
     const bucketById = new Map(categories.map((c) => [c.id, c.bucket]))
     const splits = await prisma.transactionSplit.findMany({
-      where: { transaction: { date: { gte: start, lt: end }, reviewed: true, hidden: false } },
+      where: { transaction: { date: { gte: start, lt: end }, hidden: false } },
       select: { categoryId: true, amount: true, transaction: { select: { date: true } } },
     })
     type Row = { bucket: string; month: number; total: number }

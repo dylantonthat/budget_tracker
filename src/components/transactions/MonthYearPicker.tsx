@@ -9,9 +9,10 @@ interface Props {
   bounds: TransactionBounds | null
   onChange: (year: number, month: number) => void
   label: string
+  labelClassName?: string
 }
 
-export default function MonthYearPicker({ year, month, bounds, onChange, label }: Props) {
+export default function MonthYearPicker({ year, month, bounds, onChange, label, labelClassName }: Props) {
   const [open, setOpen] = useState(false)
   const [pickerYear, setPickerYear] = useState(year)
   const ref = useRef<HTMLDivElement>(null)
@@ -56,7 +57,7 @@ export default function MonthYearPicker({ year, month, bounds, onChange, label }
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="text-caption-strong font-semibold text-ink min-w-[140px] text-center px-2 py-1 rounded-md hover:bg-surface-pearl transition-colors"
+        className={`font-semibold text-ink text-center px-2 py-1 rounded-md hover:bg-surface-pearl transition-colors ${labelClassName ?? 'text-caption-strong min-w-[140px]'}`}
         aria-haspopup="true"
         aria-expanded={open}
       >

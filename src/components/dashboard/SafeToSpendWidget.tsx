@@ -7,7 +7,6 @@ interface Props {
   allSpent: number
   loading?: boolean
   className?: string
-  monthLabel?: string
 }
 
 function SkeletonBar({ className = '' }: { className?: string }) {
@@ -21,14 +20,12 @@ export default function SafeToSpendWidget({
   allSpent,
   loading = false,
   className = '',
-  monthLabel,
 }: Props) {
   if (loading) {
     return (
       <div className={`bg-surface-tile-1 rounded-xl p-5 sm:p-8 text-white border border-white/10 shadow-product ${className}`}>
         <div className="flex items-center justify-between mb-3">
           <p className="text-nav-link text-muted uppercase tracking-widest">Safe to Spend</p>
-          {monthLabel && <p className="text-caption text-muted/60">{monthLabel}</p>}
         </div>
         <SkeletonBar className="h-14 w-48 mb-3" />
         <SkeletonBar className="h-4 w-64" />
@@ -49,9 +46,8 @@ export default function SafeToSpendWidget({
 
   return (
     <div className={`bg-surface-tile-1 rounded-xl p-5 sm:p-8 text-white border border-white/10 shadow-product ${className}`}>
-      <div className="flex items-center justify-between mb-3">
+      <div className="mb-3">
         <p className="text-nav-link text-muted uppercase tracking-widest">Safe to Spend</p>
-        {monthLabel && <p className="text-caption text-muted/60">{monthLabel}</p>}
       </div>
       <p
         className={`font-display text-display-lg sm:text-hero font-semibold tracking-tight ${

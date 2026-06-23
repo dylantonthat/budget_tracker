@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppleButton from '@/components/ui/AppleButton'
 import { FadeInView } from '@/components/ui/motion'
@@ -26,6 +26,7 @@ export default function Transactions() {
   })
   const [reviewOpen, setReviewOpen] = useState(true)
   const [deletedOpen, setDeletedOpen] = useState(false)
+  const [selectedBucket, setSelectedBucket] = useState<'needs' | 'lifestyle' | null>(null)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [selectedBank, setSelectedBank] = useState<string | null>(null)
@@ -39,6 +40,20 @@ export default function Transactions() {
   const { year, month } = viewDate
   const transactionBounds = useTransactionBounds()
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
+
+  const [showSwitchSpinner, setShowSwitchSpinner] = useState(false)
+  const switchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isFirstMount = useRef(true)
+  useEffect(() => {
+    if (isFirstMount.current) { isFirstMount.current = false; return }
+    if (switchTimerRef.current) clearTimeout(switchTimerRef.current)
+    setShowSwitchSpinner(true)
+    switchTimerRef.current = setTimeout(() => setShowSwitchSpinner(false), 500)
+    return () => { if (switchTimerRef.current) clearTimeout(switchTimerRef.current) }
+  }, [year, month])
+  useEffect(() => {
+    if (!loading) setShowSwitchSpinner(false)
+  }, [loading])
   const { transactions: unreviewed, update: updateUnreviewed, refetch: refetchUnreviewed } = useTransactions(year, month, false)
   const { transactions: deleted, restore, refetch: refetchDeleted } = useTransactions(year, month, undefined, true)
   const { categories } = useCategories()
@@ -62,19 +77,31 @@ export default function Transactions() {
     ? expenseTransactions.filter((t) => t.tags?.includes(selectedTag))
     : expenseTransactions
 
-  const allCategoryIds = [...new Set(tagFiltered.flatMap((t) => t.splits.map((s) => s.categoryId)))]
+  const bucketCategoryIds = selectedBucket
+    ? new Set(categories.filter((c) => c.bucket === selectedBucket).map((c) => c.id))
+    : null
+  const bucketFiltered = bucketCategoryIds
+    ? tagFiltered.filter((t) => t.splits.some((s) => bucketCategoryIds.has(s.categoryId)))
+    : tagFiltered
+
+  const allCategoryIds = [...new Set(bucketFiltered.flatMap((t) => t.splits.map((s) => s.categoryId)))]
   const availableCategories = allCategoryIds
     .map((id) => categoryMap.get(id))
-    .filter((c): c is NonNullable<typeof c> => c !== undefined && !c.isBuffer)
+    .filter((c): c is NonNullable<typeof c> => c !== undefined && !c.isBuffer && (!selectedBucket || c.bucket === selectedBucket))
     .sort((a, b) => a.name.localeCompare(b.name))
 
   const typeFiltered = selectedCategory
-    ? tagFiltered.filter((t) => t.splits.some((s) => s.categoryId === selectedCategory))
-    : tagFiltered
+    ? bucketFiltered.filter((t) => t.splits.some((s) => s.categoryId === selectedCategory))
+    : bucketFiltered
 
   const bankFiltered = selectedBank
     ? typeFiltered.filter((t) => (t.plaidInstitution ?? 'Other') === selectedBank)
     : typeFiltered
+
+  const handleBucketChange = (bucket: 'needs' | 'lifestyle' | null) => {
+    setSelectedBucket(bucket)
+    setSelectedCategory(null)
+  }
 
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
     const result = await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
@@ -140,6 +167,9 @@ export default function Transactions() {
             </div>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
+            {showSwitchSpinner && (
+              <div className="w-4 h-4 rounded-full border-2 border-ink/15 border-t-ink/60 animate-spin" />
+            )}
             <AppleButton
               variant="ghost"
               size="sm"
@@ -212,11 +242,47 @@ export default function Transactions() {
         </FadeInView>
       )}
 
-      {/* Tag filter chips — only shown when transactions have tags */}
-      {allTags.length > 0 && (
+      {/* Bucket + tag filters */}
+      {!loading && expenseTransactions.length > 0 && (
         <FadeInView>
           <div className="flex items-center gap-2 flex-wrap mb-6">
-            <span className="text-fine-print font-semibold text-ink-48 uppercase tracking-wide mr-1">Tags</span>
+            {/* Needs / Lifestyle bucket pills */}
+            {(['needs', 'lifestyle'] as const).map((bucket) => {
+              const COLORS = { needs: '#0a84ff', lifestyle: '#ff9f0a' }
+              const bucketTotal = expenseTransactions
+                .flatMap((t) => t.splits)
+                .filter((s) => categoryMap.get(s.categoryId)?.bucket === bucket)
+                .reduce((sum, s) => sum + s.amount, 0)
+              return (
+                <button
+                  key={bucket}
+                  onClick={() => handleBucketChange(selectedBucket === bucket ? null : bucket)}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-caption font-semibold transition-colors ${
+                    selectedBucket === bucket
+                      ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
+                      : 'bg-divider text-ink-48 hover:text-ink'
+                  }`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: selectedBucket === bucket ? 'currentColor' : COLORS[bucket] }}
+                  />
+                  <span className="capitalize">{bucket}</span>
+                  {bucketTotal !== 0 && (
+                    <span className={`text-fine-print font-semibold ${selectedBucket === bucket ? 'opacity-80' : bucketTotal < 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
+                      · {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(bucketTotal)}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+
+            {/* Divider between bucket and tag pills */}
+            {allTags.length > 0 && (
+              <span className="w-px h-4 bg-divider mx-1" aria-hidden />
+            )}
+
+            {/* Tag filter chips */}
             {allTags.map((tag) => (
               <button
                 key={tag}
@@ -230,12 +296,13 @@ export default function Transactions() {
                 {tag}
               </button>
             ))}
-            {selectedTag && (
+
+            {(selectedBucket || selectedTag) && (
               <button
-                onClick={() => setSelectedTag(null)}
+                onClick={() => { handleBucketChange(null); setSelectedTag(null) }}
                 className="text-caption text-apple-blue hover:underline ml-1"
               >
-                Clear filter
+                Clear
               </button>
             )}
           </div>

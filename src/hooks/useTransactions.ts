@@ -14,6 +14,13 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
   )
   const [loading, setLoading] = useState(() => (key ? readCache<Transaction[]>(key) === null : true))
 
+  useEffect(() => {
+    if (!key) return
+    const cached = readCache<Transaction[]>(key)
+    setTransactions(cached ?? [])
+    setLoading(cached === null)
+  }, [key])
+
   const fetch_ = useCallback(async () => {
     const hadCache = key ? readCache<Transaction[]>(key) !== null : false
     if (!hadCache) setLoading(true)

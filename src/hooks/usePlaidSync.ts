@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { invalidateCachePrefix } from '@/lib/appCache'
 
 export type SyncStatus = 'idle' | 'syncing' | 'skipped' | 'done' | 'error'
 
@@ -51,7 +52,10 @@ export function usePlaidSync(onComplete?: () => void) {
       const data = (await res.json()) as SyncResult
       if (data.lastSynced) setLastSynced(data.lastSynced)
       setStatus(data.skipped ? 'skipped' : 'done')
-      if (!data.skipped) onCompleteRef.current?.()
+      if (!data.skipped) {
+        invalidateCachePrefix('annualSummary')
+        onCompleteRef.current?.()
+      }
     } catch {
       setStatus('error')
     }

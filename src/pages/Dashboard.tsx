@@ -8,21 +8,66 @@ import SafeToSpendWidget from '@/components/dashboard/SafeToSpendWidget'
 import SavingsTotalsCard from '@/components/dashboard/SavingsTotalsCard'
 import AppleCard from '@/components/ui/AppleCard'
 import { FadeInView } from '@/components/ui/motion'
+import MonthYearPicker from '@/components/transactions/MonthYearPicker'
 import { useBootstrap } from '@/hooks/useBootstrap'
 import { usePrevMonthSpend } from '@/hooks/usePrevMonthSpend'
 import { useSubscriptionBillingDays } from '@/hooks/useSubscriptionBillingDays'
+import { useTransactionBounds } from '@/hooks/useTransactionBounds'
 import { chartTooltipLabelStyle, chartTooltipStyle } from '@/lib/chartTheme'
 import { calcIncome } from '@/lib/income'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+
+function shiftMonth(year: number, month: number, delta: number) {
+  const d = new Date(year, month - 1 + delta, 1)
+  return { year: d.getFullYear(), month: d.getMonth() + 1 }
+}
 
 export default function Dashboard() {
   const now = new Date()
-  const year = now.getFullYear()
-  const month = now.getMonth() + 1
+  const currentYear = now.getFullYear()
+  const currentMonth = now.getMonth() + 1
 
-  const { income, categories, rollovers, transactions, currentSavings, savingsAccounts, loading, hasData } = useBootstrap(year, month)
+  const [viewDate, setViewDate] = useState({ year: currentYear, month: currentMonth })
+  const { year, month } = viewDate
+
+  const transactionBounds = useTransactionBounds()
+  const isCurrentMonth = year === currentYear && month === currentMonth
+
+  // Always current month for savings/income/categories/projections
+  const {
+    income,
+    categories,
+    currentSavings,
+    savingsAccounts,
+    transactions: currentTransactions,
+    loading: baseLoading,
+    hasData: baseHasData,
+  } = useBootstrap(currentYear, currentMonth)
+
+  // Selected month for spending data
+  const {
+    transactions,
+    rollovers,
+    loading: spendLoading,
+    hasData: spendHasData,
+  } = useBootstrap(year, month)
+
+  // Show spinner on every month switch; spendLoading extends it for uncached months
+  const [showSwitchSpinner, setShowSwitchSpinner] = useState(false)
+  const switchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isFirstMount = useRef(true)
+  useEffect(() => {
+    if (isFirstMount.current) { isFirstMount.current = false; return }
+    if (switchTimerRef.current) clearTimeout(switchTimerRef.current)
+    setShowSwitchSpinner(true)
+    switchTimerRef.current = setTimeout(() => setShowSwitchSpinner(false), 500)
+    return () => { if (switchTimerRef.current) clearTimeout(switchTimerRef.current) }
+  }, [year, month])
+  useEffect(() => {
+    if (!spendLoading) setShowSwitchSpinner(false)
+  }, [spendLoading])
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
@@ -76,24 +121,68 @@ export default function Dashboard() {
     .filter((d) => d.value > 0)
 
   const totalSpent = transactions.reduce((s, t) => s + t.totalAmount, 0)
+  const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })
 
+  if (baseLoading && !baseHasData) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
+        <div className="w-8 h-8 rounded-full border-2 border-ink/15 border-t-ink/60 animate-spin" />
+        <p className="text-caption text-ink-48">Loading your snapshot…</p>
+      </div>
+    )
+  }
 
   return (
     <div className="w-[90%] mx-auto py-8 md:py-section">
       {/* Header */}
       <FadeInView>
-        <div className="mb-6 md:mb-8">
-          <h1 className="font-display text-tagline sm:text-display-md text-ink font-semibold tracking-tight">
-            Welcome back, Dylan
-          </h1>
-          <p className="text-body-apple text-ink-48 mt-1">Your financial snapshot</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-6 md:mb-8">
+          <div>
+            <h1 className="font-display text-tagline sm:text-display-md text-ink font-semibold tracking-tight">
+              Welcome back, Dylan
+            </h1>
+            <p className="text-body-apple text-ink-48 mt-1">Your financial snapshot</p>
+          </div>
+          <div className="flex items-center gap-1 self-start sm:self-auto">
+            {showSwitchSpinner && (
+              <div className="w-4 h-4 rounded-full border-2 border-ink/15 border-t-ink/60 animate-spin mr-2" />
+            )}
+            <button
+              aria-label="Previous month"
+              disabled={transactionBounds ? year === transactionBounds.minYear && month === transactionBounds.minMonth : false}
+              onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, -1))}
+              className="p-1 rounded-md text-ink-48 hover:text-ink hover:bg-surface-pearl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+            <MonthYearPicker
+              year={year}
+              month={month}
+              bounds={transactionBounds}
+              label={monthLabel}
+              onChange={(y, m) => setViewDate({ year: y, month: m })}
+              labelClassName="text-body-apple font-semibold"
+            />
+            <button
+              aria-label="Next month"
+              disabled={isCurrentMonth}
+              onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, 1))}
+              className="p-1 rounded-md text-ink-48 hover:text-ink hover:bg-surface-pearl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+          </div>
         </div>
       </FadeInView>
 
       {/* Review Queue — only when pending */}
       <FadeInView>
         <div className="mb-6 md:mb-8">
-          <ReviewQueueWidget year={year} month={month} categories={categories} />
+          <ReviewQueueWidget year={currentYear} month={currentMonth} categories={categories} />
         </div>
       </FadeInView>
 
@@ -106,8 +195,7 @@ export default function Dashboard() {
               needsTotal={needsTotal}
               financialTotal={financialTotal}
               allSpent={totalSpent}
-              loading={loading && !hasData}
-              monthLabel={now.toLocaleString('default', { month: 'long', year: 'numeric' })}
+              loading={spendLoading && !spendHasData}
             />
             <AppleCard glass className="flex-1 flex flex-col">
               <div className="flex items-center justify-between mb-3 flex-shrink-0">
@@ -133,7 +221,7 @@ export default function Dashboard() {
                   <SavingsTotalsCard snapshot={currentSavings} accounts={savingsAccounts} bare compact />
                 )}
                 {savingsTab === 'emergency' && (
-                  <MilestoneTracker snapshot={currentSavings} needsTotal={needsTotal} loading={loading && !hasData} bare />
+                  <MilestoneTracker snapshot={currentSavings} needsTotal={needsTotal} loading={baseLoading && !baseHasData} bare />
                 )}
               </div>
             </AppleCard>
@@ -143,9 +231,9 @@ export default function Dashboard() {
             accounts={savingsAccounts}
             income={income}
             categories={categories}
-            transactions={transactions}
-            year={year}
-            currentMonth={month}
+            transactions={currentTransactions}
+            year={currentYear}
+            currentMonth={currentMonth}
           />
         </div>
       </FadeInView>
@@ -186,7 +274,7 @@ export default function Dashboard() {
                   ]}
                   spentByCategory={spentByCategory}
                   fmt={fmt}
-                  loading={loading && !hasData}
+                  loading={spendLoading && !spendHasData}
                   prevSpendMap={prevSpendMap}
                   billingDayMap={billingDayMap}
                 />
@@ -212,7 +300,7 @@ export default function Dashboard() {
                   </span>
                   <span className={`text-caption-strong font-semibold${lifestyleSpent < 0 ? ' text-kpi-green-text' : ' text-ink-48'}`}>{fmt(lifestyleSpent)}</span>
                 </button>
-                <BurnRateBar spent={lifestyleSpent} budget={lifestyleBudgetTotal} loading={loading && !hasData} />
+                <BurnRateBar spent={lifestyleSpent} budget={lifestyleBudgetTotal} loading={spendLoading && !spendHasData} />
                 {lifestyleExpanded && (
                   <div className="mt-4 border-t border-hairline pt-4 space-y-3">
                     {lifestyleCategories.map((cat) => {
