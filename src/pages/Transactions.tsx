@@ -28,6 +28,7 @@ export default function Transactions() {
   const [deletedOpen, setDeletedOpen] = useState(false)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [selectedBank, setSelectedBank] = useState<string | null>(null)
   const [conflictPrompt, setConflictPrompt] = useState<{
     merchant: string
     categoryId: string
@@ -70,6 +71,10 @@ export default function Transactions() {
   const typeFiltered = selectedCategory
     ? tagFiltered.filter((t) => t.splits.some((s) => s.categoryId === selectedCategory))
     : tagFiltered
+
+  const bankFiltered = selectedBank
+    ? typeFiltered.filter((t) => (t.plaidInstitution ?? 'Other') === selectedBank)
+    : typeFiltered
 
   const handleApprove = async (id: string, splits: TransactionSplit[]) => {
     const result = await updateUnreviewed(id, { splits, reviewed: true } as Parameters<typeof updateUnreviewed>[1])
@@ -239,9 +244,10 @@ export default function Transactions() {
 
       <FadeInView>
         <SpendingSummary
-          transactions={typeFiltered}
+          transactions={bankFiltered}
           categories={categories}
           loading={loading}
+          label={selectedBank ?? undefined}
         />
       </FadeInView>
 
@@ -256,6 +262,8 @@ export default function Transactions() {
           availableCategories={availableCategories}
           selectedCategory={selectedCategory}
           onCategoryChange={setSelectedCategory}
+          selectedBank={selectedBank}
+          onBankChange={setSelectedBank}
         />
       </FadeInView>
 

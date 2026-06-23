@@ -5,12 +5,13 @@ interface Props {
   transactions: Transaction[]
   categories: BudgetCategory[]
   loading: boolean
+  label?: string
 }
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 
-export default function SpendingSummary({ transactions, categories, loading }: Props) {
+export default function SpendingSummary({ transactions, categories, loading, label }: Props) {
   const bufferCategory = categories.find((c) => c.isBuffer)
   const bufferId = bufferCategory?.id
 
@@ -33,12 +34,14 @@ export default function SpendingSummary({ transactions, categories, loading }: P
 
   return (
     <AppleCard className="mb-10">
-      <h2 className="text-tagline text-ink font-semibold mb-4">Spending Summary</h2>
+      <h2 className="text-tagline text-ink font-semibold mb-4">
+        {label ? `${label} · Spending Summary` : 'Spending Summary'}
+      </h2>
 
       <div className="flex flex-wrap gap-4 mb-5">
         <div className="flex-1 min-w-[120px] rounded-lg bg-input-editable/40 p-4 text-center">
           <p className="text-caption text-ink-48">All Spending</p>
-          <p className={`text-body-strong font-semibold mt-1 ${netSpend <= 0 ? 'text-kpi-green-text' : 'text-ink'}`}>{fmt(netSpend)}</p>
+          <p className={`text-body-strong font-semibold mt-1 ${netSpend > 0 ? 'text-status-red' : netSpend < 0 ? 'text-kpi-green-text' : 'text-ink'}`}>{fmt(netSpend)}</p>
         </div>
         <div className="flex-1 min-w-[120px] rounded-lg bg-input-editable/40 p-4 text-center">
           <p className="text-caption text-ink-48">Total Spent</p>

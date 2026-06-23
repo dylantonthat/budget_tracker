@@ -16,6 +16,8 @@ interface Props {
   availableCategories: BudgetCategory[]
   selectedCategory: string | null
   onCategoryChange: (id: string | null) => void
+  selectedBank: string | null
+  onBankChange: (bank: string | null) => void
 }
 
 const fmt = (n: number) =>
@@ -33,10 +35,11 @@ export default function BankTransactionSections({
   availableCategories,
   selectedCategory,
   onCategoryChange,
+  selectedBank,
+  onBankChange,
 }: Props) {
   const [items, setItems] = useState<PlaidItem[]>([])
   const [itemsLoading, setItemsLoading] = useState(true)
-  const [selectedBank, setSelectedBank] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/plaid/manage')
@@ -133,7 +136,7 @@ export default function BankTransactionSections({
         {sortedInstitutions.length > 1 && (
           <div className="flex items-center gap-2 flex-wrap mb-5">
             <button
-              onClick={() => setSelectedBank(null)}
+              onClick={() => onBankChange(null)}
               className={`px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
                 selectedBank === null
                   ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
@@ -145,7 +148,7 @@ export default function BankTransactionSections({
             {sortedInstitutions.map(({ institution, total }) => (
               <button
                 key={institution}
-                onClick={() => setSelectedBank(selectedBank === institution ? null : institution)}
+                onClick={() => onBankChange(selectedBank === institution ? null : institution)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-caption font-semibold transition-colors ${
                   selectedBank === institution
                     ? 'bg-ink text-white dark:bg-white dark:text-surface-tile-1'
