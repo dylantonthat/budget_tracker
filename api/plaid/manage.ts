@@ -171,18 +171,23 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
       const { holdings, securities } = response.data
       const securityMap = new Map(securities.map((s) => [s.security_id, s]))
 
+      const EXCLUDED_TICKERS = new Set(['DOGE', 'DOGECOIN'])
+
       const totalValue = holdings.reduce(
-        (sum, h) => sum + (h.institution_value ?? h.quantity * (h.cost_basis ?? 0)),
+        (sum, h) => sum + (h.institution_value ?? h.quantity * (h.institution_price ?? 0)),
         0
       )
 
-      // Compute total gain directly from Plaid's raw data
-      const totalCostBasis = holdings
-        .filter((h) => h.cost_basis !== null && h.cost_basis !== undefined)
-        .reduce((sum, h) => sum + h.cost_basis!, 0)
-      const totalCurrentOfCostHoldings = holdings
-        .filter((h) => h.cost_basis !== null && h.cost_basis !== undefined)
-        .reduce((sum, h) => sum + (h.institution_value ?? h.quantity * (h.institution_price ?? 0)), 0)
+      // Compute total gain excluding tickers not shown in the UI (e.g. DOGE)
+      const gainHoldings = holdings.filter((h) => {
+        const ticker = (securityMap.get(h.security_id)?.ticker_symbol ?? '').toUpperCase()
+        return !EXCLUDED_TICKERS.has(ticker) && h.cost_basis != null
+      })
+      const totalCostBasis = gainHoldings.reduce((sum, h) => sum + h.cost_basis!, 0)
+      const totalCurrentOfCostHoldings = gainHoldings.reduce(
+        (sum, h) => sum + (h.institution_value ?? h.quantity * (h.institution_price ?? 0)),
+        0
+      )
       const portfolioTotalGain = totalCurrentOfCostHoldings - totalCostBasis
 
       // Build map of current tickers from Plaid so we can remove stale holdings

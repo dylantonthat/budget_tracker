@@ -64,10 +64,18 @@ async function main() {
   }
 
   for (const { from, to } of budget.renameCategories ?? []) {
-    const existing = await prisma.budgetCategory.findUnique({ where: { name: from } })
-    if (existing) {
-      await prisma.budgetCategory.update({ where: { id: existing.id }, data: { name: to } })
-      console.log(`Renamed category: ${from} → ${to}`)
+    const fromCat = await prisma.budgetCategory.findUnique({ where: { name: from } })
+    const toCat = await prisma.budgetCategory.findUnique({ where: { name: to } })
+    if (!fromCat) continue
+
+    if (toCat) {
+      // Merge: reassign splits from the old category to the existing target, then delete old
+      await prisma.transactionSplit.updateMany({ where: { categoryId: fromCat.id }, data: { categoryId: toCat.id } })
+      await prisma.budgetCategory.delete({ where: { id: fromCat.id } })
+      console.log(`Merged category "${from}" into existing "${to}"`)
+    } else {
+      await prisma.budgetCategory.update({ where: { id: fromCat.id }, data: { name: to } })
+      console.log(`Renamed category "${from}" to "${to}"`)
     }
   }
 

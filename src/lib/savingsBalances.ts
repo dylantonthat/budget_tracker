@@ -64,9 +64,9 @@ export function totalInstitutionSavings(
   accounts: SavingsAccount[]
 ): number {
   if (!snapshot?.balances) return 0
-  const efId = accounts.find((a) => a.role === 'emergency_fund')?.id
+  const equityId = accounts.find((a) => a.role === 'equity')?.id
   return snapshot.balances
-    .filter((b) => b.accountId !== efId)
+    .filter((b) => b.accountId !== equityId)
     .reduce((sum, b) => sum + b.balance, 0)
 }
 

@@ -4,32 +4,35 @@ import SavingsForm from '@/components/setup/SavingsForm'
 import ConnectedBanksPanel from '@/components/transactions/ConnectedBanksPanel'
 import ImportPanel from '@/components/transactions/ImportPanel'
 import AppleCard from '@/components/ui/AppleCard'
+import SimpleIcon from '@/components/ui/SimpleIcon'
 import { FadeInView } from '@/components/ui/motion'
+import { getIconForInstitution } from '@/lib/simpleIcon'
 import { useState } from 'react'
 
 type Tab = 'income' | 'balances' | 'budget' | 'banks' | 'import'
 
-// Bank logos shown as a cluster in the Connected Banks tab
-const BANK_LOGOS = [
-  { src: '/logos/wellsfargo.png', alt: 'Wells Fargo' },
-  { src: '/logos/chase.jpg',      alt: 'Chase' },
-  { src: '/logos/amex.jpeg',      alt: 'American Express' },
-  { src: '/logos/discover.png',   alt: 'Discover' },
-  { src: '/logos/barclays.png',   alt: 'Barclays' },
-  { src: '/logos/robinhood.jpg',  alt: 'Robinhood' },
-]
+const BANKS_ALL = ['Wells Fargo', 'Chase', 'American Express', 'Discover', 'Barclays', 'Robinhood']
+const BANKS_SAVINGS = ['Barclays', 'Robinhood', 'Wells Fargo']
 
-function BanksTabIcon() {
+function BankIconCluster({ institutions }: { institutions: string[] }) {
   return (
     <div className="flex -space-x-1.5">
-      {BANK_LOGOS.map((logo) => (
-        <img
-          key={logo.alt}
-          src={logo.src}
-          alt={logo.alt}
-          className="w-4 h-4 rounded-full object-cover border border-canvas ring-0"
-        />
-      ))}
+      {institutions.map((name) => {
+        const icon = getIconForInstitution(name)
+        return (
+          <div
+            key={name}
+            className="w-4 h-4 rounded-full border border-canvas flex items-center justify-center flex-shrink-0"
+            style={icon ? { backgroundColor: `#${icon.hex}18` } : undefined}
+            aria-label={name}
+          >
+            {icon
+              ? <SimpleIcon icon={icon} className="w-2.5 h-2.5" />
+              : <span className="text-[6px] font-bold text-ink-80">{name.slice(0, 1)}</span>
+            }
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -56,22 +59,12 @@ const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
   {
     id: 'balances',
     label: 'Savings Balances',
-    icon: (
-      <div className="flex -space-x-1.5">
-        {[
-          { src: '/logos/barclays.png',   alt: 'Barclays' },
-          { src: '/logos/robinhood.jpg',  alt: 'Robinhood' },
-          { src: '/logos/wellsfargo.png', alt: 'Wells Fargo' },
-        ].map((logo) => (
-          <img key={logo.alt} src={logo.src} alt={logo.alt} className="w-4 h-4 rounded-full object-cover border border-canvas" />
-        ))}
-      </div>
-    ),
+    icon: <BankIconCluster institutions={BANKS_SAVINGS} />,
   },
   {
     id: 'banks',
     label: 'Connected Banks',
-    icon: <BanksTabIcon />,
+    icon: <BankIconCluster institutions={BANKS_ALL} />,
   },
   {
     id: 'import',

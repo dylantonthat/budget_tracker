@@ -51,18 +51,11 @@ function toStoredConfig(data: IncomeConfig): IncomeConfig {
 function toFormDefaults(year: number, config: IncomeConfig | null): IncomeConfig {
   let merged: IncomeConfig
 
-  if (config && config.baseSalary > 0) {
+  if (config) {
     merged = {
       ...COMPENSATION_DEFAULTS,
       ...config,
       employmentStartDate: formatDate(config.employmentStartDate),
-    }
-  } else if (config) {
-    merged = {
-      ...config,
-      ...COMPENSATION_DEFAULTS,
-      employmentStartDate: formatDate(config.employmentStartDate),
-      birthDate: config.birthDate,
     }
   } else {
     merged = {

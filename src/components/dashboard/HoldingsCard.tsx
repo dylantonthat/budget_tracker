@@ -1,11 +1,12 @@
 import AppleCard from '@/components/ui/AppleCard'
+import SimpleIcon from '@/components/ui/SimpleIcon'
+import { getIconForTicker } from '@/lib/simpleIcon'
 import { useHoldings } from '@/hooks/useHoldings'
+import { useStockPrice } from '@/hooks/useStockPrice'
+import type { IncomeConfig } from '@/types'
 
 const fmtTotal = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
-
-const fmtGain = (n: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n)
 
 const fmtValue = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n)
@@ -19,8 +20,37 @@ function cleanName(name: string): string {
     .trim()
 }
 
-export default function HoldingsCard() {
-  const { holdings, portfolioTotalGain, portfolioCostBasis, loading } = useHoldings()
+function TickerIcon({ ticker, name }: { ticker: string; name?: string }) {
+  const icon = getIconForTicker(ticker, name)
+  if (icon) {
+    return (
+      <div
+        className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0"
+        style={{ backgroundColor: `#${icon.hex}18` }}
+      >
+        <SimpleIcon icon={icon} className="w-4 h-4" />
+      </div>
+    )
+  }
+  return (
+    <div className="w-7 h-7 rounded-md bg-divider flex items-center justify-center flex-shrink-0">
+      <span className="text-fine-print font-bold text-ink-80">
+        {ticker.slice(0, 3).toUpperCase()}
+      </span>
+    </div>
+  )
+}
+
+export default function HoldingsCard({ income }: { income?: IncomeConfig | null }) {
+  const { holdings, loading } = useHoldings()
+  const pltrHolding = holdings.find((h) => h.ticker?.toUpperCase() === 'PLTR')
+  const pltrPrice = pltrHolding?.currentPrice ?? null
+
+  const grantDate = income?.employmentStartDate ?? null
+  const grantDatePast = grantDate ? new Date(grantDate) <= new Date() : false
+  const { price: grantPrice } = useStockPrice('PLTR', grantDatePast ? grantDate : null)
+
+  const showRsu = (income?.rsuAnnualValue ?? 0) > 0
 
   if (loading) {
     return (
@@ -45,25 +75,36 @@ export default function HoldingsCard() {
 
   const totalValue = holdings.reduce((s, h) => s + h.currentValue, 0)
 
-  // Use gain stored at sync time from Plaid's raw response — matches what Robinhood shows
-  const totalGainPct =
-    portfolioTotalGain !== null && portfolioCostBasis !== null && portfolioCostBasis > 0
-      ? (portfolioTotalGain / portfolioCostBasis) * 100
-      : null
-
   return (
     <AppleCard className="flex flex-col h-full">
-      <div className="flex items-baseline justify-between mb-1">
+      <div className="flex items-baseline justify-between mb-4">
         <h2 className="text-tagline text-ink font-semibold">Stocks</h2>
         <span className="text-tagline font-semibold text-status-green">{fmtTotal(totalValue)}</span>
       </div>
 
-      {portfolioTotalGain !== null && totalGainPct !== null && (
-        <div className="flex items-center gap-2 mb-4">
-          <span className={`text-fine-print font-semibold ${portfolioTotalGain >= 0 ? 'text-kpi-green-text' : 'text-status-red'}`}>
-            {portfolioTotalGain >= 0 ? '+' : ''}{fmtGain(portfolioTotalGain)} ({fmtPct(totalGainPct)}) all time
-          </span>
-          <span className="text-fine-print text-ink-48">unrealized</span>
+      {showRsu && (
+        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-hairline">
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src="/logos/company.png"
+              alt="Palantir"
+              className="w-7 h-7 rounded-md object-contain bg-white border border-hairline flex-shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-caption font-semibold text-ink leading-tight">PLTR</p>
+              {!grantDatePast ? (
+                <p className="text-fine-print text-ink-48 leading-tight">Price not final yet</p>
+              ) : (
+                <p className="text-fine-print text-ink-48 leading-tight">
+                  {grantPrice !== null ? `Grant $${grantPrice.toFixed(2)}` : 'Grant —'}
+                  {pltrPrice !== null ? ` · Now $${pltrPrice.toFixed(2)}` : ''}
+                </p>
+              )}
+            </div>
+          </div>
+          <p className="text-caption font-semibold text-ink flex-shrink-0">
+            {fmtValue(income!.rsuAnnualValue)}
+          </p>
         </div>
       )}
 
@@ -79,11 +120,7 @@ export default function HoldingsCard() {
             return (
               <div key={h.id} className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-md bg-divider flex items-center justify-center flex-shrink-0">
-                    <span className="text-fine-print font-bold text-ink-80">
-                      {(h.ticker ?? h.name).slice(0, 3).toUpperCase()}
-                    </span>
-                  </div>
+                  <TickerIcon ticker={h.ticker ?? h.name} name={h.name} />
                   <div className="min-w-0">
                     <p className="text-caption font-semibold text-ink leading-tight">{h.ticker ?? cleanName(h.name)}</p>
                     {displayName && <p className="text-fine-print text-ink-48 truncate leading-tight">{displayName}</p>}

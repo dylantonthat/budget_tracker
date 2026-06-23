@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function SavingsTotalsCard({ snapshot, accounts, bare = false, compact = false }: Props) {
-  const displayRows = accountRows(snapshot, accounts).filter((r) => r.account.role !== 'emergency_fund')
+  const displayRows = accountRows(snapshot, accounts).filter((r) => r.account.role !== 'equity')
   const total = totalInstitutionSavings(snapshot, accounts)
 
   const fmt = (n: number) =>

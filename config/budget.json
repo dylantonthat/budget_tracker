@@ -1,6 +1,6 @@
 {
   "removeCategories": ["Roth IRA", "Health", "Subscriptions", "Brokerage"],
-  "renameCategories": [{ "from": "Emergency Fund", "to": "Barclays" }],
+  "renameCategories": [{ "from": "Emergency Fund", "to": "Barclays" }, { "from": "Transport", "to": "Transportation" }],
   "categories": [
     {
       "name": "Rent",
@@ -42,7 +42,7 @@
       "sortOrder": 4
     },
     {
-      "name": "Transport",
+      "name": "Transportation",
       "bucket": "needs",
       "monthlyTarget": 125,
       "isRollover": false,

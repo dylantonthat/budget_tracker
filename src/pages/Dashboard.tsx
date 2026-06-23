@@ -13,6 +13,7 @@ import { usePrevMonthSpend } from '@/hooks/usePrevMonthSpend'
 import { useSubscriptionBillingDays } from '@/hooks/useSubscriptionBillingDays'
 import { chartTooltipLabelStyle, chartTooltipStyle } from '@/lib/chartTheme'
 import { calcIncome } from '@/lib/income'
+
 import { useMemo, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 
@@ -301,7 +302,7 @@ export default function Dashboard() {
           </AppleCard>
 
           {/* Stocks */}
-          <HoldingsCard />
+          <HoldingsCard income={income} />
         </div>
       </FadeInView>
 

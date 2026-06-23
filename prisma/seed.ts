@@ -29,6 +29,7 @@ function loadBudget() {
   const path = join(__dirname, '../config/budget.json')
   return JSON.parse(readFileSync(path, 'utf-8')) as {
     removeCategories?: string[]
+    renameCategories?: Array<{ from: string; to: string }>
     categories: Array<{
       name: string
       bucket: string
@@ -85,6 +86,22 @@ async function main() {
     update: incomeData,
     create: { year: currentYear, ...incomeData },
   })
+
+  for (const { from, to } of budget.renameCategories ?? []) {
+    const fromCat = await prisma.budgetCategory.findUnique({ where: { name: from } })
+    const toCat = await prisma.budgetCategory.findUnique({ where: { name: to } })
+    if (!fromCat) continue
+
+    if (toCat) {
+      // Merge: reassign splits from the old category to the existing target, then delete old
+      await prisma.transactionSplit.updateMany({ where: { categoryId: fromCat.id }, data: { categoryId: toCat.id } })
+      await prisma.budgetCategory.delete({ where: { id: fromCat.id } })
+      console.log(`Merged category "${from}" into existing "${to}"`)
+    } else {
+      await prisma.budgetCategory.update({ where: { id: fromCat.id }, data: { name: to } })
+      console.log(`Renamed category "${from}" to "${to}"`)
+    }
+  }
 
   for (const name of budget.removeCategories ?? []) {
     const existing = await prisma.budgetCategory.findUnique({ where: { name } })
