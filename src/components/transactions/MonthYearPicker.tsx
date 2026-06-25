@@ -66,23 +66,23 @@ export default function MonthYearPicker({ year, month, bounds, onChange, label, 
       </button>
 
       {open && (
-        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 bg-surface-glass border border-divider rounded-xl shadow-xl p-3 w-[220px]">
+        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 z-50 bg-zinc-900 border border-white/10 rounded-xl shadow-xl p-3 w-[220px]">
           {/* Year row */}
           <div className="flex items-center justify-between mb-3">
             <button
               onClick={() => canGoPrevYear && setPickerYear((y) => y - 1)}
               disabled={!canGoPrevYear}
-              className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-surface-pearl disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-md text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
                 <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
               </svg>
             </button>
-            <span className="text-caption-strong font-semibold text-ink">{pickerYear}</span>
+            <span className="text-caption-strong font-semibold text-white">{pickerYear}</span>
             <button
               onClick={() => canGoNextYear && setPickerYear((y) => y + 1)}
               disabled={!canGoNextYear}
-              className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-surface-pearl disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="w-7 h-7 flex items-center justify-center rounded-md text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
                 <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -107,8 +107,8 @@ export default function MonthYearPicker({ year, month, bounds, onChange, label, 
                     active
                       ? 'bg-apple-blue text-white'
                       : selectable
-                      ? 'text-ink hover:bg-surface-pearl'
-                      : 'text-ink-32 cursor-not-allowed',
+                      ? 'text-white hover:bg-white/10'
+                      : 'text-white/30 cursor-not-allowed',
                   ].join(' ')}
                 >
                   {name}
