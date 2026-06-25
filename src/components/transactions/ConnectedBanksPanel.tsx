@@ -62,6 +62,7 @@ export default function ConnectedBanksPanel() {
 
   const [resyncingAll, setResyncingAll] = useState(false)
   const [confirmResync, setConfirmResync] = useState(false)
+  const [confirmRefresh, setConfirmRefresh] = useState(false)
 
   const refreshNow = async () => {
     setRefreshing(true)
@@ -114,9 +115,18 @@ export default function ConnectedBanksPanel() {
               onConfirm={() => { setConfirmResync(false); resyncAllHistory() }}
               onCancel={() => setConfirmResync(false)}
             />
-            <AppleButton size="sm" variant="ghost" onClick={refreshNow} loading={refreshing}>
+            <AppleButton size="sm" variant="ghost" onClick={() => setConfirmRefresh(true)} loading={refreshing}>
               Refresh now
             </AppleButton>
+            <AppleConfirmDialog
+              open={confirmRefresh}
+              title="Refresh now?"
+              message="Pulls the latest transactions, investment holdings, and account balances from all connected banks right now."
+              confirmLabel="Refresh"
+              destructive={false}
+              onConfirm={() => { setConfirmRefresh(false); refreshNow() }}
+              onCancel={() => setConfirmRefresh(false)}
+            />
           </div>
         )}
       </div>

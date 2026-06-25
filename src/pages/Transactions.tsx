@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppleButton from '@/components/ui/AppleButton'
+import AppleConfirmDialog from '@/components/ui/AppleConfirmDialog'
 import { FadeInView } from '@/components/ui/motion'
 import { useTransactions } from '@/hooks/useTransactions'
 import { useCategories } from '@/hooks/useCategories'
@@ -58,6 +59,7 @@ export default function Transactions() {
   const { transactions: deleted, restore, refetch: refetchDeleted } = useTransactions(year, month, undefined, true)
   const { categories } = useCategories()
   const { statusLabel, refresh } = usePlaidSync(refetch)
+  const [confirmSync, setConfirmSync] = useState(false)
 
   const monthLabel = new Date(year, month - 1).toLocaleString('default', {
     month: 'long',
@@ -152,18 +154,33 @@ export default function Transactions() {
             <h1 className="font-display text-tagline sm:text-display-md text-ink font-semibold tracking-tight">
               Transactions
             </h1>
-            <div className="flex items-center gap-3 mt-1">
+            <div className="mt-1">
               <p className="text-body-apple text-ink-48">
                 All your spending in one place
               </p>
               {statusLabel && (
-                <button
-                  onClick={refresh}
-                  className="text-fine-print text-ink-48 hover:text-ink transition-colors"
-                >
-                  {statusLabel}
-                </button>
+                <span className="inline-flex items-center gap-1.5 mt-0.5">
+                  <span className="text-fine-print text-ink-48">{statusLabel}</span>
+                  <button
+                    onClick={() => setConfirmSync(true)}
+                    aria-label="Sync transactions"
+                    className="text-ink hover:opacity-60 transition-opacity"
+                  >
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 10 10" fill="none">
+                      <path d="M8.5 5a3.5 3.5 0 1 1-.8-2.2M8.5 1.5V3.5H6.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                    </svg>
+                  </button>
+                </span>
               )}
+              <AppleConfirmDialog
+                open={confirmSync}
+                title="Sync transactions now?"
+                message="Forces a fresh pull from Plaid for this month's transactions. Use this if you're missing recent charges or payments."
+                confirmLabel="Sync"
+                destructive={false}
+                onConfirm={() => { setConfirmSync(false); refresh() }}
+                onCancel={() => setConfirmSync(false)}
+              />
             </div>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
