@@ -6,12 +6,13 @@ interface Props {
   categories: BudgetCategory[]
   loading: boolean
   label?: string
+  monthCount?: number
 }
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 
-export default function SpendingSummary({ transactions, categories, loading, label }: Props) {
+export default function SpendingSummary({ transactions, categories, loading, label, monthCount = 1 }: Props) {
   const bufferCategory = categories.find((c) => c.isBuffer)
   const bufferId = bufferCategory?.id
 
@@ -23,6 +24,20 @@ export default function SpendingSummary({ transactions, categories, loading, lab
     if (t.splits.length === 0) return true
     return t.splits.some((s) => s.categoryId === bufferId)
   }).length
+
+  const isRange = monthCount > 1
+
+  const perCard = isRange
+    ? Object.entries(
+        transactions
+          .filter((t) => t.totalAmount > 0)
+          .reduce<Record<string, number>>((acc, t) => {
+            const key = t.plaidInstitution ?? 'Other'
+            acc[key] = (acc[key] ?? 0) + t.totalAmount
+            return acc
+          }, {})
+      ).sort(([, a], [, b]) => b - a)
+    : null
 
   if (loading) {
     return (
@@ -57,6 +72,44 @@ export default function SpendingSummary({ transactions, categories, loading, lab
         </div>
       </div>
 
+      {isRange && (
+        <div className="pt-4 border-t border-divider">
+          <p className="text-caption text-ink-48 mb-3">Monthly averages ({monthCount} months)</p>
+          <div className="flex flex-wrap gap-4 mb-4">
+            <div className="flex-1 min-w-[120px] rounded-lg bg-input-editable/40 p-4 text-center">
+              <p className="text-caption text-ink-48">Avg Net / mo</p>
+              <p className={`text-body-strong font-semibold mt-1 ${netSpend / monthCount > 0 ? 'text-status-red' : 'text-kpi-green-text'}`}>
+                {fmt(netSpend / monthCount)}
+              </p>
+            </div>
+            <div className="flex-1 min-w-[120px] rounded-lg bg-input-editable/40 p-4 text-center">
+              <p className="text-caption text-ink-48">Avg Spent / mo</p>
+              <p className="text-body-strong font-semibold text-status-red mt-1">{fmt(totalSpent / monthCount)}</p>
+            </div>
+            <div className="flex-1 min-w-[120px] rounded-lg bg-input-editable/40 p-4 text-center">
+              <p className="text-caption text-ink-48">Avg Back / mo</p>
+              <p className="text-body-strong font-semibold text-kpi-green-text mt-1">{fmt(moneyBack / monthCount)}</p>
+            </div>
+          </div>
+
+          {perCard && perCard.length > 0 && (
+            <div>
+              <p className="text-caption text-ink-48 mb-2">Avg spend per card / month</p>
+              <div className="flex flex-col gap-1.5">
+                {perCard.map(([institution, total]) => (
+                  <div key={institution} className="flex items-center justify-between px-3 py-2 rounded-lg bg-input-editable/40">
+                    <span className="text-caption text-ink">{institution}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-fine-print text-ink-48">{fmt(total)} total</span>
+                      <span className="text-caption font-semibold text-status-red">{fmt(total / monthCount)} / mo</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </AppleCard>
   )
 }

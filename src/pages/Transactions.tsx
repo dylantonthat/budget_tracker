@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppleButton from '@/components/ui/AppleButton'
 import AppleConfirmDialog from '@/components/ui/AppleConfirmDialog'
 import { FadeInView } from '@/components/ui/motion'
 import { useTransactions } from '@/hooks/useTransactions'
+import { useTransactionsRange } from '@/hooks/useTransactionsRange'
+import type { MonthSpec } from '@/hooks/useTransactionsRange'
 import { useCategories } from '@/hooks/useCategories'
 import { usePlaidSync } from '@/hooks/usePlaidSync'
 import SpendingSummary from '@/components/transactions/SpendingSummary'
@@ -19,12 +21,24 @@ function shiftMonth(year: number, month: number, delta: number) {
   return { year: d.getFullYear(), month: d.getMonth() + 1 }
 }
 
+function monthsBetween(start: MonthSpec, end: MonthSpec): MonthSpec[] {
+  const result: MonthSpec[] = []
+  let cur = { ...start }
+  while (cur.year < end.year || (cur.year === end.year && cur.month <= end.month)) {
+    result.push({ ...cur })
+    const next = shiftMonth(cur.year, cur.month, 1)
+    cur = next
+  }
+  return result
+}
+
 export default function Transactions() {
   const now = new Date()
   const [viewDate, setViewDate] = useState({
     year: now.getFullYear(),
     month: now.getMonth() + 1,
   })
+  const [rangeEnd, setRangeEnd] = useState<{ year: number; month: number } | null>(null)
   const [reviewOpen, setReviewOpen] = useState(true)
   const [deletedOpen, setDeletedOpen] = useState(false)
   const [selectedBucket, setSelectedBucket] = useState<'needs' | 'lifestyle' | null>(null)
@@ -39,8 +53,19 @@ export default function Transactions() {
   } | null>(null)
 
   const { year, month } = viewDate
+  const isRangeMode = rangeEnd !== null
+
+  const rangeMonths = useMemo<MonthSpec[]>(() => {
+    if (!rangeEnd) return []
+    return monthsBetween({ year, month }, rangeEnd)
+  }, [year, month, rangeEnd])
+
   const transactionBounds = useTransactionBounds()
   const { transactions, loading, remove, update, refetch } = useTransactions(year, month)
+  const { transactions: rangeTransactions, loading: rangeLoading, refetch: refetchRange } = useTransactionsRange(rangeMonths)
+
+  const displayTransactions = isRangeMode ? rangeTransactions : transactions
+  const displayLoading = isRangeMode ? rangeLoading : loading
 
   const [showSwitchSpinner, setShowSwitchSpinner] = useState(false)
   const switchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -69,8 +94,8 @@ export default function Transactions() {
   const isCurrentMonth =
     year === now.getFullYear() && month === now.getMonth() + 1
 
-  const refundMatches = matchRefunds(transactions)
-  const expenseTransactions = transactions
+  const refundMatches = matchRefunds(displayTransactions)
+  const expenseTransactions = displayTransactions
 
   const categoryMap = new Map(categories.map((c) => [c.id, c]))
 
@@ -139,6 +164,13 @@ export default function Transactions() {
   const handleDelete = async (id: string) => {
     await remove(id)
     refetchDeleted()
+    if (isRangeMode) await refetchRange()
+  }
+
+  const handleUpdate = async (id: string, data: Parameters<typeof update>[1]) => {
+    const result = await update(id, data)
+    if (isRangeMode) await refetchRange()
+    return result
   }
 
   const handleRestore = async (id: string) => {
@@ -184,42 +216,90 @@ export default function Transactions() {
             </div>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            {showSwitchSpinner && (
+            {!isRangeMode && showSwitchSpinner && (
               <div className="w-4 h-4 rounded-full border-2 border-ink/15 border-t-ink/60 animate-spin" />
             )}
-            <AppleButton
-              variant="ghost"
-              size="sm"
-              aria-label="Previous month"
-              disabled={
-                transactionBounds
-                  ? year === transactionBounds.minYear && month === transactionBounds.minMonth
-                  : false
-              }
-              onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, -1))}
-            >
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </AppleButton>
-            <MonthYearPicker
-              year={year}
-              month={month}
-              bounds={transactionBounds}
-              label={monthLabel}
-              onChange={(y, m) => setViewDate({ year: y, month: m })}
-            />
-            <AppleButton
-              variant="ghost"
-              size="sm"
-              disabled={isCurrentMonth}
-              aria-label="Next month"
-              onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, 1))}
-            >
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </AppleButton>
+            {isRangeMode ? (
+              <>
+                <MonthYearPicker
+                  year={year}
+                  month={month}
+                  bounds={transactionBounds}
+                  label={new Date(year, month - 1).toLocaleString('default', { month: 'short', year: 'numeric' })}
+                  labelClassName="text-caption-strong"
+                  onChange={(y, m) => {
+                    setViewDate({ year: y, month: m })
+                    if (rangeEnd && (y > rangeEnd.year || (y === rangeEnd.year && m > rangeEnd.month))) {
+                      setRangeEnd({ year: y, month: m })
+                    }
+                  }}
+                />
+                <span className="text-ink-48 text-sm select-none">→</span>
+                <MonthYearPicker
+                  year={rangeEnd!.year}
+                  month={rangeEnd!.month}
+                  bounds={transactionBounds ? { ...transactionBounds, minYear: year, minMonth: month } : null}
+                  label={new Date(rangeEnd!.year, rangeEnd!.month - 1).toLocaleString('default', { month: 'short', year: 'numeric' })}
+                  labelClassName="text-caption-strong"
+                  onChange={(y, m) => setRangeEnd({ year: y, month: m })}
+                />
+                <button
+                  onClick={() => setRangeEnd(null)}
+                  className="flex items-center justify-center w-7 h-7 rounded-md text-ink-48 hover:text-ink hover:bg-surface-pearl transition-colors text-sm"
+                  aria-label="Clear range"
+                >
+                  ✕
+                </button>
+              </>
+            ) : (
+              <>
+                <AppleButton
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Previous month"
+                  disabled={
+                    transactionBounds
+                      ? year === transactionBounds.minYear && month === transactionBounds.minMonth
+                      : false
+                  }
+                  onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, -1))}
+                >
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </AppleButton>
+                <MonthYearPicker
+                  year={year}
+                  month={month}
+                  bounds={transactionBounds}
+                  label={monthLabel}
+                  onChange={(y, m) => setViewDate({ year: y, month: m })}
+                />
+                <AppleButton
+                  variant="ghost"
+                  size="sm"
+                  disabled={isCurrentMonth}
+                  aria-label="Next month"
+                  onClick={() => setViewDate((d) => shiftMonth(d.year, d.month, 1))}
+                >
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </AppleButton>
+                <button
+                  onClick={() => setRangeEnd({ year, month })}
+                  className="flex items-center gap-1 px-2 py-1 rounded-md text-ink-48 hover:text-ink hover:bg-surface-pearl transition-colors text-caption"
+                  title="Compare multiple months"
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <rect x="1.5" y="3.5" width="13" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.2"/>
+                    <path d="M5 1.5V4M11 1.5V4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+                    <path d="M4 8h4M4 11h8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
+                  </svg>
+                  Range
+                </button>
+              </>
+            )}
           </div>
         </div>
       </FadeInView>
@@ -260,7 +340,7 @@ export default function Transactions() {
       )}
 
       {/* Bucket + tag filters */}
-      {!loading && expenseTransactions.length > 0 && (
+      {!displayLoading && expenseTransactions.length > 0 && (
         <FadeInView>
           <div className="flex items-center gap-2 flex-wrap mb-6">
             {/* Needs / Lifestyle bucket pills */}
@@ -330,8 +410,9 @@ export default function Transactions() {
         <SpendingSummary
           transactions={bankFiltered}
           categories={categories}
-          loading={loading}
+          loading={displayLoading}
           label={selectedBank ?? undefined}
+          monthCount={isRangeMode ? rangeMonths.length : 1}
         />
       </FadeInView>
 
@@ -339,9 +420,9 @@ export default function Transactions() {
         <BankTransactionSections
           transactions={typeFiltered}
           categories={categories}
-          loading={loading}
+          loading={displayLoading}
           onDelete={handleDelete}
-          onUpdate={update}
+          onUpdate={handleUpdate}
           refundMatches={refundMatches}
           availableCategories={availableCategories}
           selectedCategory={selectedCategory}
@@ -351,7 +432,7 @@ export default function Transactions() {
         />
       </FadeInView>
 
-      {!loading && transactions.length === 0 && (
+      {!displayLoading && displayTransactions.length === 0 && (
         <p className="text-fine-print text-ink-48 text-center mt-4">
           Need to add a bank?{' '}
           <Link to="/settings" className="text-apple-blue hover:underline">
