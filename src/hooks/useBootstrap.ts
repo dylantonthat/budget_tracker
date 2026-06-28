@@ -47,6 +47,12 @@ export function useBootstrap(year?: number, month?: number) {
     fetch_()
   }, [fetch_])
 
+  useEffect(() => {
+    const handler = () => fetch_()
+    window.addEventListener('bt:dataChanged', handler)
+    return () => window.removeEventListener('bt:dataChanged', handler)
+  }, [fetch_])
+
   const currentSavings = useMemo(() => {
     if (!data) return null
     return data.savings.find((s) => s.year === y && s.month === m) ?? null

@@ -11,10 +11,12 @@ import { FadeInView } from '@/components/ui/motion'
 import MonthYearPicker from '@/components/transactions/MonthYearPicker'
 import { useBootstrap } from '@/hooks/useBootstrap'
 import { usePrevMonthSpend } from '@/hooks/usePrevMonthSpend'
+import { usePlaidSync } from '@/hooks/usePlaidSync'
 import { useSubscriptionBillingDays } from '@/hooks/useSubscriptionBillingDays'
 import { useTransactionBounds } from '@/hooks/useTransactionBounds'
 import { chartTooltipLabelStyle, chartTooltipStyle } from '@/lib/chartTheme'
 import { calcIncome } from '@/lib/income'
+import AppleConfirmDialog from '@/components/ui/AppleConfirmDialog'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
@@ -109,6 +111,9 @@ export default function Dashboard() {
   const subscriptionCategories = needsCategories.filter((c) => c.group === 'Subscriptions')
   const billingDayMap = useSubscriptionBillingDays(subscriptionCategories, year, month)
 
+  const { statusLabel, refresh } = usePlaidSync()
+  const [confirmSync, setConfirmSync] = useState(false)
+
   const [lifestyleExpanded, setLifestyleExpanded] = useState(false)
   const [spendingTab, setSpendingTab] = useState<'needs' | 'lifestyle'>('needs')
   const [savingsTab, setSavingsTab] = useState<'balances' | 'emergency'>('balances')
@@ -142,6 +147,29 @@ export default function Dashboard() {
               Welcome back, Dylan
             </h1>
             <p className="text-body-apple text-ink-48 mt-1">Your financial snapshot</p>
+            {statusLabel && (
+              <span className="inline-flex items-center gap-1.5 mt-0.5">
+                <span className="text-fine-print text-ink-48">{statusLabel}</span>
+                <button
+                  onClick={() => setConfirmSync(true)}
+                  aria-label="Sync all data"
+                  className="text-ink hover:opacity-60 transition-opacity"
+                >
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 10 10" fill="none">
+                    <path d="M8.5 5a3.5 3.5 0 1 1-.8-2.2M8.5 1.5V3.5H6.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+              </span>
+            )}
+            <AppleConfirmDialog
+              open={confirmSync}
+              title="Sync all data now?"
+              message="Forces a fresh pull from Plaid for transactions, balances, and holdings."
+              confirmLabel="Sync"
+              destructive={false}
+              onConfirm={() => { setConfirmSync(false); refresh() }}
+              onCancel={() => setConfirmSync(false)}
+            />
           </div>
           <div className="flex items-center gap-1 self-start sm:self-auto">
             {showSwitchSpinner && (
@@ -180,6 +208,7 @@ export default function Dashboard() {
       </FadeInView>
 
       {/* Review Queue — only when pending */}
+
       <FadeInView>
         <div className="mb-6 md:mb-8">
           <ReviewQueueWidget year={currentYear} month={currentMonth} categories={categories} />

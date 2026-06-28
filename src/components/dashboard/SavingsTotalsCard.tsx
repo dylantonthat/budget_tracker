@@ -1,5 +1,6 @@
 import AppleCard from '@/components/ui/AppleCard'
 import InstitutionLogo from '@/components/ui/InstitutionLogo'
+import { useHoldings } from '@/hooks/useHoldings'
 import { accountRows, totalInstitutionSavings } from '@/lib/savingsBalances'
 import type { SavingsAccount, SavingsSnapshot } from '@/types'
 
@@ -11,8 +12,16 @@ interface Props {
 }
 
 export default function SavingsTotalsCard({ snapshot, accounts, bare = false, compact = false }: Props) {
-  const displayRows = accountRows(snapshot, accounts).filter((r) => r.account.role !== 'equity')
-  const total = totalInstitutionSavings(snapshot, accounts)
+  const { holdings } = useHoldings()
+  const holdingsTotal = holdings.reduce((s, h) => s + h.currentValue, 0)
+
+  const rawRows = accountRows(snapshot, accounts).filter((r) => r.account.role !== 'equity')
+  const displayRows = rawRows.map((r) =>
+    r.account.plaidKey === 'robinhood' && holdingsTotal > 0
+      ? { ...r, balance: holdingsTotal }
+      : r
+  )
+  const total = displayRows.reduce((s, r) => s + r.balance, 0)
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)

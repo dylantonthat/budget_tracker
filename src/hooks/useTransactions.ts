@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { Transaction, CategoryRuleMeta } from '@/types'
-import { cacheKeys, patchBootstrapCache, readCache, writeCache } from '@/lib/appCache'
+import { cacheKeys, notifyDataChanged, patchBootstrapCache, readCache, writeCache } from '@/lib/appCache'
 
 function transactionsKey(year?: number, month?: number, reviewed?: boolean, hidden?: boolean) {
   const base = year && month ? cacheKeys.transactions(year, month, reviewed) : cacheKeys.transactions(0, 0, reviewed)
@@ -53,6 +53,7 @@ export function useTransactions(year?: number, month?: number, reviewed?: boolea
       }
       return next
     })
+    notifyDataChanged()
   }
 
   const add = async (data: Omit<Transaction, 'id' | 'createdAt'>) => {

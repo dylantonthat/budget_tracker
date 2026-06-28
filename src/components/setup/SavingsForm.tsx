@@ -27,7 +27,7 @@ const SavingsForm = forwardRef<SavingsFormHandle, SavingsFormProps>(
     const now = new Date()
     const year = now.getFullYear()
     const month = now.getMonth() + 1
-    const { current, loading, upsert } = useSavings()
+    const { current, loading, upsert, refetch } = useSavings()
     const { accounts, create, loading: accountsLoading } = useSavingsAccounts()
 
     const [balances, setBalances] = useState<Record<string, number>>({})
@@ -59,6 +59,7 @@ const SavingsForm = forwardRef<SavingsFormHandle, SavingsFormProps>(
           })),
         efCapReached: current?.efCapReached ?? false,
       })
+      await refetch()
       setIsSubmitting(false)
       triggerSaved()
       onSaved?.()

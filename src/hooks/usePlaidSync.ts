@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { invalidateCachePrefix } from '@/lib/appCache'
+import { invalidateCachePrefix, notifyDataChanged } from '@/lib/appCache'
 
 export type SyncStatus = 'idle' | 'syncing' | 'skipped' | 'done' | 'error'
 
@@ -26,32 +26,29 @@ export function usePlaidSync(onComplete?: () => void) {
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
 
-  useEffect(() => {
-    fetch('/api/plaid/manage')
-      .then((r) => r.ok ? r.json() : null)
-      .then((items: Array<{ lastSynced: string | null }> | null) => {
-        if (!items) return
-        const latest = items.reduce<string | null>((max, item) => {
-          if (!item.lastSynced) return max
-          return !max || item.lastSynced > max ? item.lastSynced : max
-        }, null)
-        if (latest) setLastSynced(latest)
-      })
-      .catch(() => {})
-  }, [])
-
   const sync = useCallback(async (force = false) => {
     setStatus('syncing')
     try {
       const url = force ? '/api/plaid/manage?type=all&force=true' : '/api/plaid/manage?type=all'
-      const res = await fetch(url, { method: 'POST' })
-      if (!res.ok) {
+      const items = await fetch('/api/plaid/manage').then((r) => r.json()) as Array<{ itemId: string; product: string }>
+      const investmentItems = items.filter((i) => i.product === 'investments')
+      const txRes = await fetch(url, { method: 'POST' })
+      await fetch('/api/plaid/manage?type=balances', { method: 'POST' })
+      for (const item of investmentItems) {
+        await fetch('/api/plaid/manage?type=holdings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemId: item.itemId }),
+        })
+      }
+      if (!txRes.ok) {
         setStatus('error')
         return
       }
-      const data = (await res.json()) as SyncResult
+      const data = (await txRes.json()) as SyncResult
       if (data.lastSynced) setLastSynced(data.lastSynced)
       setStatus(data.skipped ? 'skipped' : 'done')
+      notifyDataChanged()
       if (!data.skipped) {
         invalidateCachePrefix('annualSummary')
         onCompleteRef.current?.()
@@ -60,6 +57,10 @@ export function usePlaidSync(onComplete?: () => void) {
       setStatus('error')
     }
   }, [])
+
+  useEffect(() => {
+    sync()
+  }, [sync])
 
   const statusLabel =
     status === 'syncing'

@@ -4,6 +4,7 @@ import InstitutionLogo from '@/components/ui/InstitutionLogo'
 import type { PlaidItem } from '@/types'
 import { useCallback, useEffect, useState } from 'react'
 import { usePlaidLink } from 'react-plaid-link'
+import { notifyDataChanged } from '@/lib/appCache'
 
 type BankSlug = 'wells_fargo' | 'chase' | 'amex' | 'discover' | 'barclays' | 'robinhood'
 
@@ -79,6 +80,7 @@ export default function ConnectedBanksPanel() {
       ),
     ])
     await syncBalances()
+    notifyDataChanged()
     await loadItems()
     setRefreshing(false)
   }

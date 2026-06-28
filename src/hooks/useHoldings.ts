@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { InvestmentHolding } from '@/types'
 
 export function useHoldings() {
@@ -7,7 +7,7 @@ export function useHoldings() {
   const [portfolioCostBasis, setPortfolioCostBasis] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const fetch_ = useCallback(async () => {
     fetch('/api/holdings')
       .then((r) => r.json())
       .then((d) => {
@@ -18,6 +18,15 @@ export function useHoldings() {
       })
       .catch(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    fetch_()
+  }, [fetch_])
+
+  useEffect(() => {
+    window.addEventListener('bt:dataChanged', fetch_)
+    return () => window.removeEventListener('bt:dataChanged', fetch_)
+  }, [fetch_])
 
   return { holdings, portfolioTotalGain, portfolioCostBasis, loading }
 }

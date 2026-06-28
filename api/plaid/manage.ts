@@ -87,7 +87,7 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
     const { itemId } = (req.body ?? {}) as { itemId?: string }
     const items = itemId
       ? await prisma.plaidItem.findMany({ where: { itemId } })
-      : await prisma.plaidItem.findMany()
+      : await prisma.plaidItem.findMany({ where: { product: { not: 'investments' } } })
 
     if (items.length === 0) {
       return res.status(404).json({ error: 'No Plaid items found' })

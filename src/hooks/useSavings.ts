@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { SavingsSnapshot } from '@/types'
-import { cacheKeys, patchBootstrapCache, currentYearMonth, readCache, writeCache } from '@/lib/appCache'
+import { cacheKeys, patchBootstrapCache, currentYearMonth, notifyDataChanged, readCache, writeCache } from '@/lib/appCache'
 
 export function useSavings() {
   const key = cacheKeys.savings()
@@ -54,6 +54,7 @@ export function useSavings() {
         patchBootstrapCache(y, m, { savings: next })
         return next
       })
+      notifyDataChanged()
       return updated
     }
   }
