@@ -1,7 +1,7 @@
 import AppleCard from '@/components/ui/AppleCard'
 import InstitutionLogo from '@/components/ui/InstitutionLogo'
 import { useHoldings } from '@/hooks/useHoldings'
-import { accountRows, totalInstitutionSavings } from '@/lib/savingsBalances'
+import { accountRows } from '@/lib/savingsBalances'
 import type { SavingsAccount, SavingsSnapshot } from '@/types'
 
 interface Props {
