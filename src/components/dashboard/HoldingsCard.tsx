@@ -20,7 +20,7 @@ function cleanName(name: string): string {
     .trim()
 }
 
-function TickerIcon({ ticker, name }: { ticker: string; name?: string }) {
+function TickerIcon({ ticker, name }: { ticker: string | null | undefined; name?: string }) {
   const icon = getIconForTicker(ticker, name)
   if (icon) {
     return (
@@ -35,7 +35,7 @@ function TickerIcon({ ticker, name }: { ticker: string; name?: string }) {
   return (
     <div className="w-7 h-7 rounded-md bg-divider flex items-center justify-center flex-shrink-0">
       <span className="text-fine-print font-bold text-ink-80">
-        {ticker.slice(0, 3).toUpperCase()}
+        {(ticker ?? '?').slice(0, 3).toUpperCase()}
       </span>
     </div>
   )

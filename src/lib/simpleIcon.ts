@@ -70,7 +70,8 @@ function iconByCompanyName(name: string): SimpleIconData | null {
   return iconBySlug(full) ?? iconBySlug(first)
 }
 
-export function getIconForTicker(ticker: string, companyName?: string): SimpleIconData | null {
+export function getIconForTicker(ticker: string | null | undefined, companyName?: string): SimpleIconData | null {
+  if (!ticker) return companyName ? iconByCompanyName(companyName) : null
   const slug = TICKER_SLUG_MAP[ticker.toUpperCase()]
   if (slug) return iconBySlug(slug)
   if (companyName) return iconByCompanyName(companyName)
