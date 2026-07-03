@@ -8,6 +8,7 @@ export interface SimpleIconData {
 }
 
 function iconBySlug(slug: string): SimpleIconData | null {
+  if (!slug) return null
   const key = slugToVariableName(slug)
   const icon = (SimpleIcons as Record<string, SimpleIconData | undefined>)[key]
   return icon ?? null
