@@ -43,6 +43,8 @@ export default function SafeToSpendWidget({
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(Math.abs(n))
+  const fmtSigned = (n: number) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
 
   return (
     <div className={`bg-surface-tile-1 rounded-xl p-5 sm:p-8 text-white border border-white/10 shadow-product ${className}`}>
@@ -71,7 +73,7 @@ export default function SafeToSpendWidget({
         <span className="text-body-strong font-semibold text-muted/50 pb-1 flex-shrink-0" aria-hidden>−</span>
         <div className="flex-shrink-0">
           <p className="text-fine-print text-muted mb-1.5">All Spending</p>
-          <p className="text-body-strong font-semibold text-white">{fmt(allSpent)}</p>
+          <p className="text-body-strong font-semibold text-white">{fmtSigned(allSpent)}</p>
         </div>
         <div className="flex items-end gap-x-4 flex-shrink-0 ml-auto">
           <span className="text-body-strong font-semibold text-muted/50 pb-1" aria-hidden>=</span>

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { requireAuth } from '../_auth.js'
 import { prisma } from '../_db.js'
+import { linkRefundIfMatch } from '../_refundLinker.js'
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireAuth(req, res)) return
@@ -26,24 +27,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const where: Record<string, unknown> = { hidden: hidden === 'true' ? true : false }
 
-    if (year && month) {
-      const y = parseInt(year as string)
-      const m = parseInt(month as string)
-      where.date = {
-        gte: new Date(y, m - 1, 1),
-        lt: new Date(y, m, 1),
-      }
-    }
-
     if (reviewed !== undefined) {
       where.reviewed = reviewed === 'true'
     }
 
+    const include = { splits: { include: { category: true } } }
+
+    if (year && month) {
+      const y = parseInt(year as string)
+      const m = parseInt(month as string)
+      const gte = new Date(y, m - 1, 1)
+      const lt = new Date(y, m, 1)
+
+      // A refund linked to a purchase counts toward the purchase's month, not its own
+      // posting month — so it's excluded from the plain date-range query here and
+      // pulled in separately via its linked purchase's date below.
+      const [ownMonth, linkedRefunds] = await Promise.all([
+        prisma.transaction.findMany({
+          where: { ...where, date: { gte, lt }, linkedTransactionId: null },
+          include,
+        }),
+        prisma.transaction.findMany({
+          where: { ...where, linkedTransaction: { date: { gte, lt } } },
+          include,
+        }),
+      ])
+
+      const transactions = [...ownMonth, ...linkedRefunds].sort(
+        (a, b) => b.date.getTime() - a.date.getTime(),
+      )
+
+      return res.status(200).json(transactions)
+    }
+
     const transactions = await prisma.transaction.findMany({
       where,
-      include: {
-        splits: { include: { category: true } },
-      },
+      include,
       orderBy: { date: 'desc' },
     })
 
@@ -89,6 +108,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
       include: { splits: { include: { category: true } } },
     })
+
+    if (transaction.totalAmount < 0) {
+      await linkRefundIfMatch(transaction)
+    }
 
     return res.status(201).json(transaction)
   }

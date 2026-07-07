@@ -4,6 +4,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { prisma } from './_db.js'
 import { resolveBudgetCategoryName } from './_plaidCategoryMap.js'
+import { linkRefundIfMatch } from './_refundLinker.js'
 
 const merchantKeywordRules: { rules: { keyword: string; category: string }[] } = JSON.parse(
   readFileSync(join(process.cwd(), 'config', 'merchant-keyword-rules.json'), 'utf-8'),
@@ -198,7 +199,7 @@ async function upsertPlaidTransaction(
   // Check if this transaction already exists and has been manually overridden
   const existing = await prisma.transaction.findUnique({
     where: { plaidTxId: tx.transaction_id },
-    select: { isUserOverridden: true },
+    select: { isUserOverridden: true, linkedTransactionId: true },
   })
 
   if (existing?.isUserOverridden) {
@@ -236,7 +237,7 @@ async function upsertPlaidTransaction(
   // Subscriptions are tracked via monthlyTarget in needs — skip importing as transactions
   if (subscriptionCategoryIds.has(categoryId)) return
 
-  await prisma.transaction.upsert({
+  const saved = await prisma.transaction.upsert({
     where: { plaidTxId: tx.transaction_id },
     update: {
       merchant,
@@ -269,6 +270,10 @@ async function upsertPlaidTransaction(
       },
     },
   })
+
+  if (amount < 0 && !existing?.linkedTransactionId) {
+    await linkRefundIfMatch(saved)
+  }
 }
 
 export async function syncPlaidItemTransactions(itemId: string, resetCursor = false): Promise<{ imported: number }> {

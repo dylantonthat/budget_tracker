@@ -81,6 +81,9 @@ model Transaction {
   hidden                 Boolean            @default(false)
   deletedAt              DateTime?
   createdAt              DateTime           @default(now())
+  linkedTransactionId    String?
+  linkedTransaction      Transaction?       @relation("RefundLink", fields: [linkedTransactionId], references: [id], onDelete: SetNull)
+  refunds                Transaction[]      @relation("RefundLink")
 }
 
 model TransactionSplit {

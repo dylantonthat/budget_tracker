@@ -17,16 +17,6 @@ const INSTITUTION_PLAID_KEY_MAP: Array<{
   { keywords: ['chase', 'jpmorgan'],                     plaidKey: 'chase' },
   { keywords: ['amex', 'american express'],              plaidKey: 'amex' },
   { keywords: ['discover'],                              plaidKey: 'discover' },
-  {
-    keywords: ['fidelity'],
-    plaidKey: 'roth_ira',
-    accountFilter: (a) => (a.subtype ?? '').toLowerCase().includes('ira'),
-  },
-  {
-    keywords: ['fidelity'],
-    plaidKey: 'k401',
-    accountFilter: (a) => (a.subtype ?? '').toLowerCase().includes('401'),
-  },
   { keywords: ['robinhood'], plaidKey: 'robinhood' },
 ]
 
@@ -223,12 +213,12 @@ async function handleSync(req: VercelRequest, res: VercelResponse) {
       })
 
       const institution = plaidItem.institution.toLowerCase()
-      let plaidKey: string | null = null
-      if (institution.includes('robinhood')) plaidKey = 'robinhood'
-      else if (institution.includes('401')) plaidKey = 'k401'
-      else plaidKey = 'roth_ira'
+      const plaidKey = institution.includes('robinhood') ? 'robinhood' : null
+      if (!plaidKey) {
+        return res.status(400).json({ error: `Holdings sync is not supported for institution "${plaidItem.institution}"` })
+      }
 
-      const account = plaidKey ? await prisma.savingsAccount.findFirst({ where: { plaidKey } }) : null
+      const account = await prisma.savingsAccount.findFirst({ where: { plaidKey } })
       if (!account) {
         return res.status(404).json({ error: `No savings account configured for Plaid key "${plaidKey}"` })
       }

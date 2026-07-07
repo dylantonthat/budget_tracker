@@ -181,7 +181,7 @@ async function main() {
       where: {
         snapshotId_accountId: { snapshotId: snapshot.id, accountId: account.id },
       },
-      update: { balance },
+      update: {},
       create: { snapshotId: snapshot.id, accountId: account.id, balance },
     })
   }

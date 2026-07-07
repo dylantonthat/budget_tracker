@@ -124,6 +124,7 @@ export default function Dashboard() {
   const donutData = categories
     .map((cat) => ({ name: cat.name, value: spentByCategory(cat.id), color: cat.color }))
     .filter((d) => d.value > 0)
+  const donutTotal = donutData.reduce((s, d) => s + d.value, 0)
 
   const totalSpent = transactions.reduce((s, t) => s + t.totalAmount, 0)
   const monthLabel = new Date(year, month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })
@@ -396,7 +397,7 @@ export default function Dashboard() {
                         {donutData.map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
                       </Pie>
                       <Tooltip
-                        formatter={(value: number, _name: string, props: { payload?: { name?: string } }) => [`${fmt(value)} (${totalSpent > 0 ? ((value / totalSpent) * 100).toFixed(1) : 0}%)`, props.payload?.name ?? 'Spent']}
+                        formatter={(value: number, _name: string, props: { payload?: { name?: string } }) => [`${fmt(value)} (${donutTotal > 0 ? ((value / donutTotal) * 100).toFixed(1) : 0}%)`, props.payload?.name ?? 'Spent']}
                         contentStyle={chartTooltipStyle}
                         labelStyle={chartTooltipLabelStyle}
                       />

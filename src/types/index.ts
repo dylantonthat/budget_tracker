@@ -74,6 +74,7 @@ export interface Transaction {
   hidden?: boolean
   deletedAt?: string | null
   createdAt: string
+  linkedTransactionId?: string | null
 }
 
 export interface SavingsAccount {

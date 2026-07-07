@@ -18,7 +18,18 @@ export function matchRefunds(transactions: Transaction[]): Map<string, Transacti
   const result = new Map<string, Transaction>()
   const usedExpenseIds = new Set<string>()
 
+  // Prefer the persisted server-side link (works across months) over the heuristic below
   for (const refund of refunds) {
+    if (!refund.linkedTransactionId) continue
+    const match = expenses.find((e) => e.id === refund.linkedTransactionId && !usedExpenseIds.has(e.id))
+    if (match) {
+      result.set(match.id, refund)
+      usedExpenseIds.add(match.id)
+    }
+  }
+
+  for (const refund of refunds) {
+    if (refund.linkedTransactionId) continue
     const refundAmt = Math.abs(refund.totalAmount)
     const match = expenses.find(
       (e) =>
