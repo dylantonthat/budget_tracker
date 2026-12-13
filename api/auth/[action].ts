@@ -34,11 +34,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const rl = await getRatelimit()
     if (rl) {
-      const { success, reset } = await rl.limit(ip)
-      if (!success) {
-        const retryAfter = Math.ceil((reset - Date.now()) / 1000)
-        res.setHeader('Retry-After', retryAfter)
-        return res.status(429).json({ error: 'Too many attempts. Try again later.' })
+      try {
+        const { success, reset } = await rl.limit(ip)
+        if (!success) {
+          const retryAfter = Math.ceil((reset - Date.now()) / 1000)
+          res.setHeader('Retry-After', retryAfter)
+          return res.status(429).json({ error: 'Too many attempts. Try again later.' })
+        }
+      } catch {
+        // Rate limiter unreachable (e.g. Upstash DB deleted/unreachable) — fail open
+        // rather than blocking login entirely.
       }
     }
 
